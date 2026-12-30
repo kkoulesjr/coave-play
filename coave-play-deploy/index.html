@@ -1,0 +1,2014 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>COAVE Play · 아이스브레이킹 게임 &amp; AI BGM</title>
+<meta name="description" content="코에이브 강의용 아이스브레이킹 웹앱 — 밸런스 게임, 초성 퀴즈, 두 개의 진실 하나의 거짓, 인간 빙고, 발표자 룰렛·조 편성기와 AI 제작 배경음악·효과음·타이머를 브라우저 하나로.">
+<meta name="theme-color" content="#FAF8F4">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%23FAF8F4'/%3E%3Ccircle cx='18' cy='18' r='11' fill='none' stroke='%231F6E5C' stroke-width='2.6'/%3E%3Cpath d='M15.5 12.5v11l9-5.5z' fill='%23E76F51'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,400;1,9..144,500&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================================
+   COAVE Play — 아이스브레이킹 웹앱
+   Design tokens · warm linen paper · woven COAVE palette (COAVE Live와 동일)
+   ========================================================================== */
+:root{
+  --bg: #FAF8F4;
+  --bg-2: #F2EDE4;
+  --panel: #FFFFFF;
+  --panel-2: #F5F0E7;
+  --panel-3: #ECE5D8;
+  --ink: #1C2420;
+  --ink-2: #46534C;
+  --ink-3: #7B867F;
+  --ink-4: #A6AFA9;
+  --line: rgba(28,36,32,.10);
+  --line-strong: rgba(28,36,32,.17);
+  --forest: #1F6E5C;
+  --terracotta: #E76F51;
+  --marigold: #E9B44C;
+  --slate: #4C7A96;
+  --rose: #C97B84;
+  --sage: #6E8F6B;
+  --violet: #745C8A;
+  --forest-soft: rgba(31,110,92,.10);
+  --forest-line: rgba(31,110,92,.26);
+  --terra-soft: rgba(231,111,81,.11);
+  --marigold-soft: rgba(233,180,76,.18);
+  --shadow-sm: 0 1px 2px rgba(28,36,32,.05), 0 3px 10px rgba(28,36,32,.04);
+  --shadow-md: 0 2px 6px rgba(28,36,32,.05), 0 14px 34px rgba(28,36,32,.08);
+  --shadow-lg: 0 10px 28px rgba(28,36,32,.12), 0 34px 80px rgba(28,36,32,.18);
+  --font-sans: "Noto Sans KR", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+  --font-serif: "Fraunces", "Noto Serif CJK KR", "Nanum Myeongjo", Georgia, serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Noto Sans Mono CJK KR", monospace;
+  --ease-pop: cubic-bezier(.22, .9, .32, 1.06);
+}
+body[data-theme="dark"]{
+  --bg: #0F1714;
+  --bg-2: #131E1A;
+  --panel: #17231F;
+  --panel-2: #1E2D27;
+  --panel-3: #263831;
+  --ink: #F5F0E6;
+  --ink-2: #C5D0CA;
+  --ink-3: #8E9D95;
+  --ink-4: #6C7C74;
+  --line: rgba(245,240,230,.10);
+  --line-strong: rgba(245,240,230,.18);
+  --forest: #2E927B;
+  --forest-soft: rgba(46,146,123,.16);
+  --forest-line: rgba(46,146,123,.42);
+  --terra-soft: rgba(231,111,81,.16);
+  --marigold-soft: rgba(233,180,76,.16);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.30), 0 4px 14px rgba(0,0,0,.25);
+  --shadow-md: 0 4px 10px rgba(0,0,0,.30), 0 18px 44px rgba(0,0,0,.36);
+  --shadow-lg: 0 14px 36px rgba(0,0,0,.45), 0 44px 100px rgba(0,0,0,.55);
+}
+
+*, *::before, *::after{ box-sizing: border-box; }
+[hidden]{ display: none !important; }
+html{ -webkit-text-size-adjust: 100%; }
+html, body{ margin: 0; padding: 0; height: 100%; }
+body{
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition: background-color .35s ease, color .35s ease;
+  overflow: hidden;
+}
+/* subtle paper grain */
+body::before{
+  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .55;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+}
+body[data-theme="dark"]::before{ mix-blend-mode: screen; opacity: .3; }
+button, input, textarea, select{ font-family: inherit; color: inherit; }
+button{ cursor: pointer; }
+::selection{ background: rgba(233,180,76,.45); }
+.sr-only{ position: absolute !important; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+:focus-visible{ outline: 2.5px solid var(--forest); outline-offset: 3px; border-radius: 10px; }
+
+/* ==========================================================================
+   App shell
+   ========================================================================== */
+#app{
+  position: relative; z-index: 1;
+  height: 100vh; height: 100dvh;
+  display: flex; flex-direction: column;
+  padding: 0 clamp(16px, 2.4vw, 40px);
+}
+.topbar{
+  flex: none; height: 68px;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+}
+.brand{ display: flex; align-items: center; gap: 11px; min-width: 0; }
+.coave-logo-img{ height: 28px; width: auto; display: block; object-fit: contain; user-select: none; }
+body[data-theme="dark"] .coave-logo-img{ filter: brightness(0) invert(1) opacity(0.94); }
+.brand-sub{
+  font-family: var(--font-serif); font-style: italic; font-weight: 500;
+  font-size: 21px; color: var(--forest); letter-spacing: 0;
+}
+.brand-sub--sep{ margin-left: 2px; padding-left: 12px; border-left: 1px solid var(--line-strong); line-height: 1.05; }
+.topbar-right{ display: flex; align-items: center; gap: 6px; }
+
+.badge{
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 11px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em;
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2);
+  white-space: nowrap;
+}
+.badge--tag{ background: var(--forest-soft); color: var(--forest); border-color: var(--forest-line); }
+.badge--time{ background: var(--terra-soft); color: #C2543A; border-color: rgba(231,111,81,.3); }
+body[data-theme="dark"] .badge--time{ color: #F29A82; }
+.badge--bgm{ background: var(--marigold-soft); color: #8A6212; border-color: rgba(233,180,76,.4); }
+body[data-theme="dark"] .badge--bgm{ color: #EAC26B; }
+
+/* buttons */
+.btn{
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  height: 40px; padding: 0 15px; border-radius: 12px; border: 1px solid transparent;
+  background: transparent; color: var(--ink);
+  font-size: 14px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .12s ease, box-shadow .18s ease, filter .18s ease;
+  user-select: none;
+}
+.btn svg{ width: 17px; height: 17px; flex: none; }
+.btn:active{ transform: scale(.97); }
+.btn:disabled{ opacity: .42; cursor: not-allowed; transform: none; }
+.btn--sm{ height: 34px; padding: 0 11px; font-size: 13px; border-radius: 10px; }
+.btn--lg{ height: 50px; padding: 0 22px; font-size: 16px; border-radius: 15px; }
+.btn--ghost{ color: var(--ink-2); }
+.btn--ghost:hover{ background: var(--panel-2); color: var(--ink); }
+.btn--outline{ border-color: var(--line-strong); background: var(--panel); color: var(--ink-2); box-shadow: var(--shadow-sm); }
+.btn--outline:hover{ border-color: var(--ink-3); color: var(--ink); }
+.btn--soft{ background: var(--forest-soft); color: var(--forest); border-color: var(--forest-line); }
+.btn--soft:hover{ background: rgba(31,110,92,.16); }
+.btn--primary{ background: var(--forest); color: #FFFDF8; box-shadow: 0 6px 16px rgba(31,110,92,.28); }
+.btn--primary:hover{ filter: brightness(1.07); }
+body[data-theme="dark"] .btn--primary{ color: #0D1714; }
+
+.theme-toggle .toggle{
+  width: 32px; height: 19px; border-radius: 999px; background: var(--line-strong);
+  position: relative; transition: background-color .2s ease; flex: none; margin-left: 2px;
+}
+.theme-toggle .toggle::after{
+  content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 14px; height: 14px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  transition: transform .22s cubic-bezier(.3,1.4,.5,1);
+}
+.theme-toggle[aria-pressed="true"]{ background: var(--panel-2); color: var(--ink); }
+.theme-toggle[aria-pressed="true"] .toggle{ background: var(--forest); }
+.theme-toggle[aria-pressed="true"] .toggle::after{ transform: translateX(13px); }
+
+/* segmented control */
+.seg{
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px;
+}
+.seg button{
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 30px; padding: 0 13px; border-radius: 999px; border: 0; background: transparent;
+  color: var(--ink-2); font-size: 13px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap;
+  transition: background-color .2s ease, color .2s ease, box-shadow .2s ease;
+}
+.seg button:hover{ color: var(--ink); }
+.seg button.is-active{ background: var(--ink); color: var(--bg); box-shadow: 0 4px 12px rgba(28,36,32,.22); }
+body[data-theme="dark"] .seg button.is-active{ background: #F5F0E6; color: #14201C; }
+.seg--sm button{ height: 27px; padding: 0 10px; font-size: 12.5px; }
+
+/* ==========================================================================
+   Main + views
+   ========================================================================== */
+#main{ flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-bottom: 10px; scrollbar-width: thin; }
+.view{ animation: viewIn .3s ease both; }
+#view-home{ min-height: 100%; display: flex; flex-direction: column; }
+#view-home .home-foot{ margin-top: auto; }
+@keyframes viewIn{ from{ opacity: 0; transform: translateY(8px); } to{ opacity: 1; transform: none; } }
+
+/* ---------- Home ---------- */
+.home-hero{ display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 6px 2px 14px; }
+.kicker{ display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--terracotta); }
+.home-hero h1{
+  margin: 6px 0 6px; font-size: clamp(26px, 2.5vw, 38px); font-weight: 900; line-height: 1.2; letter-spacing: -0.035em;
+}
+.home-hero h1 em{ font-style: normal; color: var(--forest); }
+.home-hero p{ margin: 0; color: var(--ink-3); font-size: 14.5px; font-weight: 500; max-width: 62ch; }
+
+.filters{
+  display: flex; align-items: center; gap: 10px 26px; flex-wrap: wrap;
+  padding: 10px 14px; margin-bottom: 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-sm);
+}
+.filter-row{ display: flex; align-items: center; gap: 10px; }
+.filter-label{ font-size: 12px; font-weight: 800; color: var(--ink-3); letter-spacing: .04em; }
+
+.game-grid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(212px, 1fr)); gap: 14px; }
+.game-card{
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  text-align: left; padding: 18px 18px 16px; border-radius: 20px; border: 1px solid var(--line);
+  background: var(--panel); box-shadow: var(--shadow-sm); color: var(--ink);
+  transition: transform .18s ease, box-shadow .22s ease, border-color .2s ease;
+  min-height: 176px;
+}
+.game-card:hover{ transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: var(--line-strong); }
+.game-card:active{ transform: translateY(-1px) scale(.99); }
+.gc-icon{
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  border-radius: 14px; background: var(--panel-2); font-size: 22px; line-height: 1;
+}
+.game-card[data-id="balance"] .gc-icon{ background: var(--forest-soft); }
+.game-card[data-id="quiz"] .gc-icon{ background: var(--marigold-soft); }
+.game-card[data-id="twotruth"] .gc-icon{ background: var(--terra-soft); }
+.game-card[data-id="bingo"] .gc-icon{ background: rgba(76,122,150,.14); }
+.game-card[data-id="roulette"] .gc-icon{ background: rgba(116,92,138,.14); }
+.gc-title{ font-size: 18.5px; font-weight: 900; letter-spacing: -0.025em; line-height: 1.25; }
+.gc-title small{ display: block; font-size: 12px; font-weight: 700; color: var(--ink-3); letter-spacing: 0; margin-top: 1px; }
+.gc-desc{ font-size: 13.5px; font-weight: 500; color: var(--ink-2); line-height: 1.5; }
+.gc-badges{ display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 4px; }
+.gc-badges .badge{ padding: 3px 9px; font-size: 11.5px; }
+.gc-start{
+  position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; background: var(--panel-2); color: var(--ink-2);
+  font-size: 14px; transition: background-color .2s ease, color .2s ease, transform .2s ease;
+}
+.game-card:hover .gc-start{ background: var(--forest); color: #FFFDF8; transform: translateX(2px); }
+
+.empty-state{ grid-column: 1 / -1; padding: 40px 20px; text-align: center; color: var(--ink-3); font-weight: 600;
+  border: 1.5px dashed var(--line-strong); border-radius: 20px; }
+
+.home-foot{ display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 4px 4px; flex-wrap: wrap; }
+.keys{ display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--ink-3); font-weight: 600; }
+.keys kbd{
+  display: inline-block; min-width: 22px; text-align: center; padding: 1px 6px; margin-right: 4px;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--ink-2);
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 1px 0 var(--line-strong);
+}
+.signature{
+  font-family: var(--font-serif); font-style: italic; font-weight: 500;
+  font-size: 21px; letter-spacing: 0.01em; color: var(--ink-3); line-height: 1; user-select: none; white-space: nowrap; padding-right: 2px;
+}
+.signature::after{ content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--terracotta); margin-left: 6px; vertical-align: 3px; opacity: .8; }
+
+/* ---------- Game view ---------- */
+.game-head{ display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 2px 2px 12px; flex-wrap: wrap; }
+.gh-left{ display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.gh-left h2{ margin: 0; font-size: clamp(22px, 2.1vw, 30px); font-weight: 900; letter-spacing: -0.03em; }
+.gh-badges{ display: inline-flex; gap: 5px; flex-wrap: wrap; }
+.gh-badges .badge{ padding: 4px 10px; font-size: 12px; }
+.how-btn{ box-shadow: 0 4px 14px rgba(31,110,92,.14); }
+.how-btn[aria-expanded="true"]{ background: var(--forest); color: #FFFDF8; border-color: transparent; }
+
+.pane{ animation: viewIn .25s ease both; }
+.pane-top{ display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.pane-nav{ display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.idx{ font-size: 13.5px; font-weight: 800; color: var(--ink-3); font-variant-numeric: tabular-nums; min-width: 54px; text-align: center; }
+.pane-hint{ margin: 10px 2px 0; font-size: 13px; font-weight: 500; color: var(--ink-3); text-align: center; }
+.field-label{ display: block; font-size: 12.5px; font-weight: 800; color: var(--ink-3); margin-bottom: 6px; letter-spacing: -0.01em; }
+.input{
+  width: 100%; padding: 0 14px; border-radius: 13px; border: 1.5px solid var(--line-strong);
+  background: var(--panel); color: var(--ink); font-size: 15px; font-weight: 500; letter-spacing: -0.01em;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .25s ease;
+}
+.textarea{ padding: 10px 12px; resize: vertical; line-height: 1.6; }
+.input:focus{ outline: none; border-color: var(--forest); box-shadow: 0 0 0 4px var(--forest-soft); }
+.select{
+  height: 36px; padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--line-strong);
+  background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 700;
+}
+
+/* ---------- Balance ---------- */
+.balance-stage{ display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: clamp(10px, 1.6vw, 22px); }
+.bal-card{
+  position: relative; display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: clamp(220px, 44vh, 430px); padding: 28px clamp(16px, 2.4vw, 36px);
+  border-radius: 26px; border: 2px solid var(--line); background: var(--panel); color: var(--ink);
+  box-shadow: var(--shadow-sm); font-weight: 900; letter-spacing: -0.04em; line-height: 1.2;
+  font-size: clamp(26px, 3.3vw, 50px); word-break: keep-all; text-wrap: balance;
+  transition: transform .18s ease, box-shadow .22s ease, border-color .2s ease, background-color .2s ease;
+  animation: cardIn .35s var(--ease-pop) both;
+}
+@keyframes cardIn{ from{ opacity: 0; transform: translateY(10px) scale(.97); } to{ opacity: 1; transform: none; } }
+.bal-card:hover{ transform: translateY(-3px); box-shadow: var(--shadow-md); }
+.bal-card--a{ border-color: rgba(31,110,92,.32); background: linear-gradient(160deg, var(--panel) 55%, var(--forest-soft)); }
+.bal-card--b{ border-color: rgba(231,111,81,.32); background: linear-gradient(200deg, var(--panel) 55%, var(--terra-soft)); animation-delay: .05s; }
+.bal-card--a.is-picked{ border-color: var(--forest); box-shadow: 0 0 0 5px var(--forest-soft), var(--shadow-md); transform: translateY(-3px); }
+.bal-card--b.is-picked{ border-color: var(--terracotta); box-shadow: 0 0 0 5px var(--terra-soft), var(--shadow-md); transform: translateY(-3px); }
+.bal-card:not(.is-picked).is-dim{ opacity: .55; }
+.bal-tag{
+  position: absolute; top: 14px; left: 16px; display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 50%; font-size: 16px; font-weight: 900; letter-spacing: 0;
+}
+.bal-card--a .bal-tag{ background: var(--forest); color: #FFFDF8; }
+.bal-card--b .bal-tag{ background: var(--terracotta); color: #fff; }
+.bal-pick-tag{
+  position: absolute; bottom: 14px; right: 16px; font-size: 13px; font-weight: 800; color: var(--ink-2);
+  background: var(--panel); border: 1px solid var(--line); padding: 3px 10px; border-radius: 999px; display: none; letter-spacing: 0;
+}
+.bal-card.is-picked .bal-pick-tag{ display: inline-block; }
+.vs{
+  align-self: center; display: inline-flex; align-items: center; justify-content: center;
+  width: clamp(54px, 5vw, 76px); height: clamp(54px, 5vw, 76px); border-radius: 50%;
+  background: var(--ink); color: var(--bg); font-family: var(--font-serif); font-style: italic; font-weight: 500;
+  font-size: clamp(20px, 1.8vw, 26px); box-shadow: var(--shadow-md); letter-spacing: 0;
+}
+body[data-theme="dark"] .vs{ background: #F5F0E6; color: #14201C; }
+
+/* ---------- Quiz ---------- */
+.quiz-stage{
+  display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+  padding: clamp(18px, 2.4vh, 30px) 20px; border-radius: 26px; border: 1px solid var(--line);
+  background: var(--panel); box-shadow: var(--shadow-sm); min-height: clamp(300px, 46vh, 460px); justify-content: center;
+}
+.quiz-meta{ display: flex; align-items: center; gap: 8px; }
+.qtype{ display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 800; background: var(--marigold-soft); color: #8A6212; }
+body[data-theme="dark"] .qtype{ color: #EAC26B; }
+.chosung{
+  font-size: clamp(46px, 6.4vw, 104px); font-weight: 900; letter-spacing: .08em; line-height: 1.15; color: var(--ink);
+  word-break: keep-all; text-wrap: balance; animation: chosungIn .35s var(--ease-pop) both;
+}
+@keyframes chosungIn{ from{ opacity: 0; transform: scale(.94); } to{ opacity: 1; transform: none; } }
+.quiz-hint{
+  font-size: clamp(15px, 1.5vw, 21px); font-weight: 700; color: var(--slate);
+  background: rgba(76,122,150,.12); padding: 7px 16px; border-radius: 999px; animation: viewIn .25s ease both;
+}
+body[data-theme="dark"] .quiz-hint{ color: #9CC4E0; }
+.quiz-answer{
+  font-size: clamp(28px, 3.4vw, 52px); font-weight: 900; letter-spacing: -0.03em; color: var(--forest);
+  animation: answerIn .4s var(--ease-pop) both;
+}
+body[data-theme="dark"] .quiz-answer{ color: #6FD0B9; }
+@keyframes answerIn{ from{ opacity: 0; transform: translateY(8px) scale(.96); } to{ opacity: 1; transform: none; } }
+.quiz-actions{ display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+
+/* ---------- Two truths ---------- */
+.tt-steps{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+.tt-step{
+  display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 18px;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+}
+.tt-top{ display: flex; align-items: center; gap: 8px; }
+.tt-num{
+  display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--forest); color: #FFFDF8; font-size: 15px; font-weight: 900; flex: none;
+}
+.tt-step:nth-child(2) .tt-num{ background: var(--marigold); color: #3B2A05; }
+.tt-step:nth-child(3) .tt-num{ background: var(--terracotta); color: #fff; }
+.tt-step:nth-child(4) .tt-num{ background: var(--slate); color: #fff; }
+.tt-step h3{ margin: 0; font-size: 15px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.3; }
+.tt-step p{ margin: 0; font-size: 12.5px; color: var(--ink-2); font-weight: 500; line-height: 1.45; flex: 1; }
+.tt-side{ display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+.tt-time{ font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--ink-3); }
+
+.tt-examples{ background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 12px 14px 14px; box-shadow: var(--shadow-sm); }
+.tt-ex-head{ display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.tt-ex-head h3{ margin: 0; font-size: 15px; font-weight: 900; letter-spacing: -0.02em; }
+.tt-ex-head h3 span{ font-weight: 600; color: var(--ink-3); font-size: 12.5px; margin-left: 6px; }
+.tt-ex-grid{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tt-card{ padding: 12px 13px; border-radius: 16px; background: var(--panel-2); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.tt-card-label{ font-size: 11.5px; font-weight: 800; color: var(--ink-3); letter-spacing: .02em; }
+.tt-claim{ display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--ink); }
+.tt-claim b{ flex: none; display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line-strong); font-size: 11px; font-weight: 800; color: var(--ink-2); margin-top: 1px; }
+.tt-card.is-shown .tt-claim.is-lie{ color: var(--terracotta); }
+.tt-card.is-shown .tt-claim.is-lie b{ background: var(--terracotta); color: #fff; border-color: transparent; }
+.lie-tag{ display: none; margin-left: auto; font-size: 10.5px; font-weight: 800; color: #fff; background: var(--terracotta); padding: 1px 7px; border-radius: 999px; flex: none; }
+.tt-card.is-shown .tt-claim.is-lie .lie-tag{ display: inline-block; }
+.tt-reveal{ align-self: flex-start; margin-top: 2px; }
+
+/* ---------- Bingo ---------- */
+.bingo-grid{ display: grid; gap: 8px; }
+.bingo-grid[data-size="3"]{ grid-template-columns: repeat(3, 1fr); }
+.bingo-grid[data-size="4"]{ grid-template-columns: repeat(4, 1fr); }
+.bingo-cell{
+  position: relative; display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: clamp(76px, 13.5vh, 130px); padding: 10px 8px; border-radius: 16px;
+  border: 1.5px solid var(--line-strong); background: var(--panel); color: var(--ink);
+  font-size: clamp(12.5px, 1.15vw, 16.5px); font-weight: 700; line-height: 1.35; letter-spacing: -0.02em;
+  word-break: keep-all; text-wrap: balance; box-shadow: var(--shadow-sm);
+  transition: background-color .2s ease, border-color .2s ease, transform .14s ease, color .2s ease;
+  animation: cellIn .3s ease both;
+}
+.bingo-grid[data-size="4"] .bingo-cell{ min-height: clamp(64px, 10.5vh, 100px); font-size: clamp(11.5px, .95vw, 14px); }
+@keyframes cellIn{ from{ opacity: 0; transform: scale(.96); } to{ opacity: 1; transform: none; } }
+.bingo-cell:hover{ border-color: var(--ink-3); transform: translateY(-2px); }
+.bingo-cell::after{
+  content: "✓"; position: absolute; top: 6px; right: 7px; width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900;
+  background: var(--panel-2); color: var(--ink-4); transition: background-color .2s ease, color .2s ease, transform .2s ease;
+}
+.bingo-cell.is-checked{ background: var(--forest-soft); border-color: var(--forest); color: var(--forest); }
+body[data-theme="dark"] .bingo-cell.is-checked{ color: #7FD9C3; }
+.bingo-cell.is-checked::after{ content: "✓"; background: var(--forest); color: #fff; transform: scale(1.08); }
+body[data-theme="dark"] .bingo-cell.is-checked::after{ color: #0D1714; }
+
+/* ---------- Roulette & teams ---------- */
+.rl-layout{ display: grid; grid-template-columns: minmax(240px, 300px) 1fr; gap: 16px; align-items: start; }
+.rl-side{ display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+.rl-names{ height: 172px; font-size: 14px; }
+.rl-side-row{ display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.check{ display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.check input{ width: 16px; height: 16px; accent-color: var(--forest); }
+.rl-team-opts{ display: none; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.rl-team-opts.is-show{ display: flex; flex-wrap: wrap; }
+.rl-team-opts label{ display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.rl-main{ min-height: 360px; display: flex; align-items: center; justify-content: center; }
+.wheel-wrap{ position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.wheel-box{ position: relative; display: inline-flex; align-items: center; justify-content: center; }
+#rlCanvas{
+  display: block; width: clamp(250px, 40vh, 400px); height: clamp(250px, 40vh, 400px);
+  filter: drop-shadow(0 12px 28px rgba(28,36,32,.18)); border-radius: 50%;
+}
+body[data-theme="dark"] #rlCanvas{ filter: drop-shadow(0 12px 28px rgba(0,0,0,.5)); }
+.wheel-pointer{
+  position: absolute; top: -6px; left: 50%; transform: translateX(-50%); width: 0; height: 0;
+  border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 26px solid var(--terracotta);
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); z-index: 2;
+}
+.wheel-hub{
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 56px; height: 56px; border-radius: 50%;
+  background: var(--panel); border: 4px solid var(--ink); display: flex; align-items: center; justify-content: center;
+  font-size: 22px; box-shadow: var(--shadow-sm); pointer-events: none;
+}
+.winner{
+  font-size: clamp(20px, 2vw, 28px); font-weight: 900; letter-spacing: -0.02em; color: var(--ink);
+  background: var(--marigold-soft); border: 1.5px solid rgba(233,180,76,.5); padding: 8px 22px; border-radius: 999px;
+  animation: answerIn .4s var(--ease-pop) both;
+}
+.winner b{ color: var(--terracotta); }
+body[data-theme="dark"] .winner b{ color: #F29A82; }
+
+.teams-wrap{ width: 100%; }
+.teams-grid{ display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.team-card{ padding: 12px 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow-sm); animation: cardIn .3s var(--ease-pop) both; }
+.team-card h4{ margin: 0 0 8px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 900; letter-spacing: -0.02em; }
+.team-card h4 span{ font-size: 11.5px; font-weight: 700; color: var(--ink-3); }
+.team-members{ display: flex; flex-wrap: wrap; gap: 5px; }
+.team-members span{ padding: 4px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); font-size: 13px; font-weight: 700; }
+.team-members .empty{ color: var(--ink-4); font-weight: 500; border-style: dashed; }
+
+/* ==========================================================================
+   Dock (항상 보이는 하단 진행 바)
+   ========================================================================== */
+.dock{
+  flex: none; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .85fr) minmax(0, 1fr); gap: 14px;
+  margin: 0 calc(clamp(16px, 2.4vw, 40px) * -1); padding: 10px clamp(16px, 2.4vw, 40px) 12px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line-strong); box-shadow: 0 -10px 30px rgba(28,36,32,.07);
+}
+body[data-theme="dark"] .dock{ box-shadow: 0 -10px 30px rgba(0,0,0,.35); }
+.dock-sec{ display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dock-title{ font-size: 11.5px; font-weight: 800; color: var(--ink-3); letter-spacing: .04em; white-space: nowrap; }
+.dock-head{ display: flex; align-items: center; gap: 8px; min-width: 0; }
+.play-btn{
+  display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%;
+  border: 0; background: var(--forest); color: #FFFDF8; font-size: 14px; box-shadow: 0 4px 12px rgba(31,110,92,.3); flex: none;
+  transition: transform .12s ease, filter .15s ease;
+}
+body[data-theme="dark"] .play-btn{ color: #0D1714; }
+.play-btn:hover{ filter: brightness(1.08); }
+.play-btn:active{ transform: scale(.94); }
+.bgm-time{ font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pill-toggle{
+  height: 26px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent;
+  font-size: 11.5px; font-weight: 800; color: var(--ink-3); white-space: nowrap; flex: none;
+}
+.pill-toggle.is-on{ background: var(--forest-soft); border-color: var(--forest-line); color: var(--forest); }
+.vol{ display: inline-flex; align-items: center; gap: 5px; margin-left: auto; min-width: 0; }
+.vol input[type="range"]{ width: clamp(50px, 6vw, 86px); accent-color: var(--forest); }
+.vol span{ font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--ink-3); width: 20px; text-align: right; }
+.mute-btn{ width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); font-size: 13px; flex: none; }
+.mute-btn.is-muted{ background: var(--terra-soft); border-color: rgba(231,111,81,.4); }
+.bgm-progress{ height: 3px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.bgm-progress i{ display: block; height: 100%; width: 0%; background: var(--forest); border-radius: 999px; transition: width .25s linear; }
+.seg--bgm{ align-self: flex-start; max-width: 100%; overflow: hidden; }
+.sfx-grid{ display: flex; flex-wrap: wrap; gap: 5px; }
+.sfx-btn{
+  display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px; border-radius: 10px;
+  border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink-2); font-size: 12.5px; font-weight: 700; white-space: nowrap;
+  box-shadow: var(--shadow-sm); transition: background-color .15s ease, color .15s ease, transform .1s ease, border-color .15s ease;
+}
+.sfx-btn:hover{ background: var(--panel-2); color: var(--ink); border-color: var(--ink-3); }
+.sfx-btn:active{ transform: scale(.95); }
+.sfx-btn.is-hit{ background: var(--forest-soft); border-color: var(--forest-line); color: var(--forest); }
+.dock-timer .dock-head{ justify-content: space-between; }
+.timer-num{
+  font-family: var(--font-mono); font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1;
+  color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.timer-num.is-warn{ color: var(--terracotta); animation: pulse .9s ease-in-out infinite; }
+.timer-num.is-done{ color: var(--terracotta); }
+@keyframes pulse{ 0%,100%{ opacity: 1; } 50%{ opacity: .45; } }
+.timer-row{ display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.timer-btns{ display: inline-flex; gap: 5px; }
+.seg--timer button{ padding: 0 9px; }
+.dock-timer.is-ringing{ animation: ringFlash .5s ease 4; border-radius: 14px; }
+@keyframes ringFlash{ 0%,100%{ background: transparent; } 50%{ background: var(--terra-soft); } }
+
+/* ==========================================================================
+   Modal
+   ========================================================================== */
+.modal{ position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.modal-backdrop{ position: absolute; inset: 0; background: rgba(15,23,20,.5); backdrop-filter: blur(4px); animation: fade .2s ease both; }
+@keyframes fade{ from{ opacity: 0; } to{ opacity: 1; } }
+.modal-panel{
+  position: relative; width: min(760px, 100%); max-height: 86vh; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 26px; box-shadow: var(--shadow-lg);
+  padding: 26px 28px 24px; animation: modalIn .28s var(--ease-pop) both;
+}
+@keyframes modalIn{ from{ opacity: 0; transform: translateY(14px) scale(.97); } to{ opacity: 1; transform: none; } }
+.modal-head{ display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.modal-head .kicker{ color: var(--forest); }
+.modal-head h2{ margin: 4px 0 0; font-size: clamp(22px, 2.2vw, 30px); font-weight: 900; letter-spacing: -0.03em; line-height: 1.25; }
+.modal-close{ width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); font-size: 16px; font-weight: 800; flex: none; }
+.how-steps{ list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 8px; counter-reset: step; }
+.how-steps li{
+  counter-increment: step; display: flex; gap: 11px; align-items: flex-start;
+  padding: 11px 14px; border-radius: 14px; background: var(--panel-2); font-size: 15px; font-weight: 600; line-height: 1.5;
+}
+.how-steps li::before{
+  content: counter(step); flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 25px; height: 25px; border-radius: 50%; background: var(--forest); color: #FFFDF8; font-size: 12.5px; font-weight: 800; margin-top: 1px;
+}
+.how-tip{
+  padding: 12px 15px; border-radius: 14px; background: var(--marigold-soft); border: 1px solid rgba(233,180,76,.4);
+  font-size: 14px; font-weight: 600; color: #6E4E0E; line-height: 1.55;
+}
+body[data-theme="dark"] .how-tip{ color: #EAC26B; }
+.how-tip b{ font-weight: 800; }
+.how-keys{ margin-top: 12px; font-size: 13px; color: var(--ink-3); font-weight: 600; }
+
+/* Toast */
+.toast{
+  position: fixed; left: 50%; bottom: 168px; transform: translate(-50%, 14px); z-index: 90;
+  padding: 10px 18px; border-radius: 999px; background: var(--ink); color: var(--bg);
+  font-size: 14px; font-weight: 700; box-shadow: var(--shadow-lg); opacity: 0; pointer-events: none;
+  transition: opacity .22s ease, transform .22s ease; max-width: 88vw; text-align: center;
+}
+.toast.is-show{ opacity: 1; transform: translate(-50%, 0); }
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+@media (max-width: 1240px){
+  .dock{ grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px 16px; }
+  .dock-timer{ grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; }
+  .dock-timer .dock-head{ gap: 12px; justify-content: flex-start; }
+  .timer-row{ flex: 1; justify-content: flex-end; }
+}
+@media (max-width: 900px){
+  body{ overflow: auto; }
+  #app{ height: auto; min-height: 100vh; }
+  #main{ overflow: visible; }
+  .dock{ position: sticky; bottom: 0; grid-template-columns: 1fr; }
+  .dock-timer{ flex-direction: column; align-items: stretch; }
+  .rl-layout{ grid-template-columns: 1fr; }
+  .tt-steps{ grid-template-columns: repeat(2, 1fr); }
+  .tt-ex-grid{ grid-template-columns: 1fr; }
+  .home-hero{ flex-direction: column; align-items: flex-start; }
+  .topbar .badge{ display: none; }
+  .toast{ bottom: 24px; }
+}
+@media (max-width: 600px){
+  .balance-stage{ grid-template-columns: 1fr; }
+  .vs{ justify-self: center; }
+  .theme-toggle .btn-label{ display: none; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+</style>
+</head>
+<body data-theme="light">
+<div id="app">
+
+  <!-- ===================== TOP BAR ===================== -->
+  <header class="topbar">
+    <div class="brand">
+      <img class="coave-logo-img" alt="COAVE" src="data:image/png;base64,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">
+      <span class="brand-sub brand-sub--sep">Play</span>
+      <span class="badge badge--local">❄️ 아이스브레이킹 · 강의 도구</span>
+    </div>
+    <div class="topbar-right">
+      <button id="themeBtn" class="btn btn--ghost theme-toggle" type="button" aria-pressed="false" title="프로젝터 다크 모드">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7Z"/></svg>
+        <span class="btn-label">프로젝터 다크</span>
+        <span class="toggle" aria-hidden="true"></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- ===================== HOME ===================== -->
+    <section id="view-home" class="view" aria-label="게임 선택">
+      <div class="home-hero">
+        <div>
+          <span class="kicker">COAVE Play · Icebreaker</span>
+          <h1>강의 첫 3분을 깨우는 <em>아이스브레이킹</em> 놀이터</h1>
+          <p>대상과 시간을 고르고 게임을 시작하세요. 게임에 딱 맞는 AI BGM과 효과음, 카운트다운 타이머가 아래 진행 바에 늘 준비되어 있어요.</p>
+        </div>
+      </div>
+
+      <div class="filters" role="group" aria-label="게임 필터">
+        <div class="filter-row">
+          <span class="filter-label">대상</span>
+          <div class="seg seg--sm" id="filterTarget">
+            <button type="button" data-filter-target="all" class="is-active">전체</button>
+            <button type="button" data-filter-target="youth">청소년</button>
+            <button type="button" data-filter-target="worker">직장인</button>
+            <button type="button" data-filter-target="senior">시니어</button>
+          </div>
+        </div>
+        <div class="filter-row">
+          <span class="filter-label">시간</span>
+          <div class="seg seg--sm" id="filterTime">
+            <button type="button" data-filter-time="all" class="is-active">전체</button>
+            <button type="button" data-filter-time="3">3분</button>
+            <button type="button" data-filter-time="5">5분</button>
+            <button type="button" data-filter-time="10">10분</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="gameGrid" class="game-grid"></div>
+
+      <div class="home-foot">
+        <div class="keys">
+          <span><kbd>Space</kbd>BGM 재생/일시정지</span>
+          <span><kbd>←</kbd><kbd>→</kbd>문항 이동</span>
+          <span><kbd>M</kbd>음소거</span>
+          <span><kbd>Esc</kbd>게임 방법 닫기</span>
+        </div>
+        <div class="signature">Co + Weave</div>
+      </div>
+    </section>
+
+    <!-- ===================== GAME ===================== -->
+    <section id="view-game" class="view" aria-label="게임 진행" hidden>
+      <div class="game-head">
+        <div class="gh-left">
+          <button id="backBtn" class="btn btn--ghost btn--sm" type="button">← 게임 목록</button>
+          <h2 id="gameTitle">게임</h2>
+          <div class="gh-badges" id="gameBadges"></div>
+        </div>
+        <div class="gh-right">
+          <button id="howBtn" class="btn btn--soft btn--lg how-btn" type="button" aria-expanded="false" aria-controls="howModal">📖 게임 방법 보기</button>
+        </div>
+      </div>
+
+      <div class="game-body">
+
+        <!-- ---------- 1. 밸런스 게임 ---------- -->
+        <section id="g-balance" class="pane" data-game="balance" hidden>
+          <div class="pane-top">
+            <div class="seg seg--sm" id="balTargets" role="group" aria-label="문항 대상">
+              <button type="button" data-bt="all" class="is-active">전체</button>
+              <button type="button" data-bt="common">공통</button>
+              <button type="button" data-bt="youth">청소년</button>
+              <button type="button" data-bt="worker">직장인</button>
+              <button type="button" data-bt="senior">시니어</button>
+            </div>
+            <div class="pane-nav">
+              <button id="balPrev" class="btn btn--outline btn--sm" type="button">← 이전</button>
+              <span id="balIndex" class="idx">1 / 24</span>
+              <button id="balNext" class="btn btn--outline btn--sm" type="button">다음 →</button>
+              <button id="balRandom" class="btn btn--primary btn--sm" type="button">🎲 랜덤 뽑기</button>
+            </div>
+          </div>
+          <div class="balance-stage">
+            <button id="balA" class="bal-card bal-card--a" type="button" aria-label="A 선택">
+              <span class="bal-tag">A</span>
+              <span class="bal-text" id="balAText">A</span>
+              <span class="bal-pick-tag">🙋 이쪽 선택!</span>
+            </button>
+            <div class="vs" aria-hidden="true">vs</div>
+            <button id="balB" class="bal-card bal-card--b" type="button" aria-label="B 선택">
+              <span class="bal-tag">B</span>
+              <span class="bal-text" id="balBText">B</span>
+              <span class="bal-pick-tag">🙋 이쪽 선택!</span>
+            </button>
+          </div>
+          <p class="pane-hint">둘 중 하나만 고를 수 있다면? 손을 들거나 카드를 눌러 선택 표시를 해보세요. ←/→ 키로 문항을 넘길 수 있어요.</p>
+        </section>
+
+        <!-- ---------- 2. 초성 퀴즈 ---------- -->
+        <section id="g-quiz" class="pane" data-game="quiz" hidden>
+          <div class="pane-top">
+            <div class="seg seg--sm" id="quizCats" role="group" aria-label="퀴즈 카테고리">
+              <button type="button" data-qc="all" class="is-active">전체</button>
+              <button type="button" data-qc="일상">일상</button>
+              <button type="button" data-qc="학교">학교</button>
+              <button type="button" data-qc="직장">직장</button>
+              <button type="button" data-qc="심리">심리</button>
+              <button type="button" data-qc="상식">상식</button>
+            </div>
+            <div class="pane-nav">
+              <button id="quizPrev" class="btn btn--outline btn--sm" type="button">← 이전</button>
+              <span id="quizIndex" class="idx">1 / 36</span>
+              <button id="quizNext" class="btn btn--outline btn--sm" type="button">다음 →</button>
+              <button id="quizRandom" class="btn btn--primary btn--sm" type="button">🎲 랜덤 출제</button>
+            </div>
+          </div>
+          <div class="quiz-stage">
+            <div class="quiz-meta">
+              <span id="quizCat" class="qtype">일상</span>
+            </div>
+            <div id="quizChosung" class="chosung">ㅇㅇㅅ ㅇㅁㄹㅋㄴ</div>
+            <div id="quizHint" class="quiz-hint" hidden>💡 힌트</div>
+            <div id="quizAnswer" class="quiz-answer" hidden>정답</div>
+            <div class="quiz-actions">
+              <button id="quizHintBtn" class="btn btn--outline btn--lg" type="button" aria-expanded="false">💡 힌트 보기</button>
+              <button id="quizRevealBtn" class="btn btn--primary btn--lg" type="button" aria-expanded="false">✅ 정답 공개</button>
+            </div>
+          </div>
+          <p class="pane-hint">초성을 보고 먼저 손을 든 사람이 정답을 외쳐요! 정답 공개를 누르면 정답 효과음이 울립니다.</p>
+        </section>
+
+        <!-- ---------- 3. 두 개의 진실, 하나의 거짓 ---------- -->
+        <section id="g-twotruth" class="pane" data-game="twotruth" hidden>
+          <div class="tt-steps" id="ttSteps">
+            <div class="tt-step">
+              <div class="tt-top"><span class="tt-num">1</span><h3>작성</h3></div>
+              <p>나에 대한 문장 3개를 종이에 적어요. <b>진실 2개 + 거짓 1개!</b></p>
+              <div class="tt-side"><span class="tt-time">1분</span><button class="btn btn--primary btn--sm tt-timer" type="button" data-sec="60">⏱ 타이머 시작</button></div>
+            </div>
+            <div class="tt-step">
+              <div class="tt-top"><span class="tt-num">2</span><h3>발표</h3></div>
+              <p>한 사람씩 일어나 자신의 문장 3개를 또박또박 읽어요.</p>
+              <div class="tt-side"><span class="tt-time">30초</span><button class="btn btn--primary btn--sm tt-timer" type="button" data-sec="30">⏱ 타이머 시작</button></div>
+            </div>
+            <div class="tt-step">
+              <div class="tt-top"><span class="tt-num">3</span><h3>거수·추측</h3></div>
+              <p>“거짓은 몇 번?” 동료들이 거짓이라 생각하는 번호에 손을 들어요.</p>
+              <div class="tt-side"><span class="tt-time">1분</span><button class="btn btn--primary btn--sm tt-timer" type="button" data-sec="60">⏱ 타이머 시작</button></div>
+            </div>
+            <div class="tt-step">
+              <div class="tt-top"><span class="tt-num">4</span><h3>정답 공개!</h3></div>
+              <p>거짓을 밝히고 이유를 짧게 나눠요. 맞힌 사람에게 박수!</p>
+              <div class="tt-side"><span class="tt-time">30초</span><button class="btn btn--primary btn--sm tt-timer" type="button" data-sec="30">⏱ 타이머 시작</button></div>
+            </div>
+          </div>
+
+          <div class="tt-examples">
+            <div class="tt-ex-head">
+              <h3>예시 세트 <span>시범으로 먼저 보여 주고, 모두에게 같은 규칙으로 안내하세요</span></h3>
+              <div class="seg seg--sm" id="ttTargets" role="group" aria-label="예시 대상">
+                <button type="button" data-tt="youth" class="is-active">청소년</button>
+                <button type="button" data-tt="worker">직장인</button>
+                <button type="button" data-tt="senior">시니어</button>
+              </div>
+            </div>
+            <div class="tt-ex-grid" id="ttExGrid"></div>
+          </div>
+        </section>
+
+        <!-- ---------- 4. 인간 빙고 ---------- -->
+        <section id="g-bingo" class="pane" data-game="bingo" hidden>
+          <div class="pane-top">
+            <div class="seg seg--sm" id="bingoSize" role="group" aria-label="빙고 칸 수">
+              <button type="button" data-size="3" class="is-active">3×3</button>
+              <button type="button" data-size="4">4×4</button>
+            </div>
+            <div class="seg seg--sm" id="bingoTarget" role="group" aria-label="빙고 대상">
+              <button type="button" data-bt2="youth" class="is-active">청소년</button>
+              <button type="button" data-bt2="worker">직장인</button>
+              <button type="button" data-bt2="senior">시니어</button>
+            </div>
+            <div class="pane-nav">
+              <span id="bingoProgress" class="idx" style="min-width:96px">체크 0 / 9</span>
+              <button id="bingoShuffle" class="btn btn--primary btn--sm" type="button">🔀 셔플 재생성</button>
+            </div>
+          </div>
+          <div id="bingoGrid" class="bingo-grid" data-size="3"></div>
+          <p class="pane-hint">3분 안에 “나는 ~다!”에 해당하는 동료를 찾아 칸을 눌러 체크하세요. 모두 채우면 박수·팡파르가 울려요!</p>
+        </section>
+
+        <!-- ---------- 5. 룰렛 · 조 편성 ---------- -->
+        <section id="g-roulette" class="pane" data-game="roulette" hidden>
+          <div class="pane-top">
+            <div class="seg seg--sm" id="rlTabs" role="group" aria-label="룰렛 또는 조 편성">
+              <button type="button" data-rl="wheel" class="is-active">🎡 발표자 룰렛</button>
+              <button type="button" data-rl="teams">🧩 조 편성기</button>
+            </div>
+            <div class="pane-nav">
+              <span id="rlHint" class="idx" style="min-width:0">이름을 한 줄에 하나씩 입력하세요</span>
+            </div>
+          </div>
+          <div class="rl-layout" id="rlLayout" data-tab="wheel">
+            <aside class="rl-side">
+              <label class="field-label" for="rlNames">참가자 명단 (한 줄에 한 명 · 이름 또는 번호)</label>
+              <textarea id="rlNames" class="input textarea rl-names" rows="8" spellcheck="false">김민지
+이준호
+박서연
+최도윤
+정하린
+강시우
+윤지아
+한유준</textarea>
+              <div class="rl-side-row">
+                <span id="rlCount" class="idx" style="text-align:left;min-width:0">8명</span>
+                <label class="check" title="뽑힌 사람은 명단에서 빠집니다"><input id="rlExclude" type="checkbox" checked> 당첨자 제외</label>
+              </div>
+              <div class="rl-team-opts" id="rlTeamOpts">
+                <label>조 수
+                  <select id="rlTeamCount" class="select">
+                    <option value="2">2조</option><option value="3">3조</option><option value="4" selected>4조</option>
+                    <option value="5">5조</option><option value="6">6조</option><option value="7">7조</option><option value="8">8조</option>
+                  </select>
+                </label>
+                <button id="rlTeamShuffle" class="btn btn--primary btn--sm" type="button">🔀 한 번 더 섞기</button>
+              </div>
+            </aside>
+            <div class="rl-main">
+              <div id="rlWheelWrap" class="wheel-wrap">
+                <div class="wheel-box">
+                  <canvas id="rlCanvas" width="600" height="600" aria-label="발표자 룰렛 휠"></canvas>
+                  <div class="wheel-pointer" aria-hidden="true"></div>
+                  <div class="wheel-hub" aria-hidden="true">🎯</div>
+                </div>
+                <button id="rlSpin" class="btn btn--primary btn--lg" type="button">🎡 룰렛 돌리기!</button>
+                <div id="rlWinner" class="winner" aria-live="polite" hidden></div>
+              </div>
+              <div id="rlTeamsWrap" class="teams-wrap" hidden>
+                <div id="rlTeams" class="teams-grid"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== DOCK ===================== -->
+  <footer class="dock" id="dock" aria-label="진행 바">
+    <section class="dock-sec dock-bgm" aria-label="AI BGM 플레이어">
+      <div class="dock-head">
+        <span class="dock-title">🎵 AI BGM</span>
+        <button id="bgmPlay" class="play-btn" type="button" aria-label="BGM 재생" aria-pressed="false" title="재생/일시정지 (Space)">▶</button>
+        <span id="bgmTime" class="bgm-time">0:00 / 0:00</span>
+        <button id="bgmLoop" class="pill-toggle is-on" type="button" aria-pressed="true" title="반복 재생">🔁 반복</button>
+        <button id="bgmMute" class="mute-btn" type="button" aria-label="음소거" aria-pressed="false" title="음소거 (M)">🔊</button>
+        <label class="vol"><span class="sr-only">볼륨</span><input id="bgmVol" type="range" min="0" max="100" value="70"><span id="bgmVolTxt">70</span></label>
+      </div>
+      <div class="seg seg--bgm seg--sm" id="bgmTracks" role="group" aria-label="BGM 트랙 선택">
+        <button type="button" data-track="welcome" class="is-active">입장·대기</button>
+        <button type="button" data-track="play">게임 진행</button>
+        <button type="button" data-track="countdown">카운트다운</button>
+      </div>
+      <div class="bgm-progress" aria-hidden="true"><i id="bgmBar"></i></div>
+    </section>
+
+    <section class="dock-sec dock-sfx" aria-label="즉시 효과음">
+      <span class="dock-title">✨ 즉시 효과음</span>
+      <div class="sfx-grid">
+        <button class="sfx-btn" type="button" data-sfx="dingdong">🔔 딩동</button>
+        <button class="sfx-btn" type="button" data-sfx="correct">✅ 정답</button>
+        <button class="sfx-btn" type="button" data-sfx="buzzer">📢 마감 버저</button>
+        <button class="sfx-btn" type="button" data-sfx="fanfare">👏 박수·팡파르</button>
+        <button class="sfx-btn" type="button" data-sfx="drumroll">🥁 두구두구</button>
+      </div>
+    </section>
+
+    <section class="dock-sec dock-timer" id="dockTimer" aria-label="카운트다운 타이머">
+      <div class="dock-head">
+        <span class="dock-title">⏱ 타이머</span>
+        <span id="timerDisp" class="timer-num" aria-live="off">03:00</span>
+      </div>
+      <div class="timer-row">
+        <div class="seg seg--timer seg--sm" id="timerPresets" role="group" aria-label="타이머 프리셋">
+          <button type="button" data-sec="30">30초</button>
+          <button type="button" data-sec="60">1분</button>
+          <button type="button" data-sec="180" class="is-active">3분</button>
+          <button type="button" data-sec="300">5분</button>
+        </div>
+        <div class="timer-btns">
+          <button id="timerStart" class="btn btn--primary btn--sm" type="button">▶ 시작</button>
+          <button id="timerReset" class="btn btn--outline btn--sm" type="button">↺ 초기화</button>
+        </div>
+      </div>
+    </section>
+  </footer>
+</div>
+
+<!-- ===================== 게임 방법 모달 ===================== -->
+<div id="howModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="howTitle">
+  <div class="modal-backdrop" id="howBackdrop"></div>
+  <div class="modal-panel">
+    <div class="modal-head">
+      <div>
+        <span class="kicker">How to play</span>
+        <h2 id="howTitle">게임 방법</h2>
+      </div>
+      <button id="howClose" class="modal-close" type="button" aria-label="게임 방법 닫기">✕</button>
+    </div>
+    <div id="howBody"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ==========================================================================
+   COAVE Play — app logic (single file, no dependencies)
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  /* ---------------------------------------------------------------- utils */
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad2 = (n) => (n < 10 ? '0' + n : '' + n);
+  const fmtTime = (sec) => {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    sec = Math.floor(sec);
+    return Math.floor(sec / 60) + ':' + pad2(sec % 60);
+  };
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  /* ------------------------------------------------------------ data: BGM */
+  const BGM = {
+    welcome: { src: 'audio/bgm-welcome.mp3', label: '입장·대기' },
+    play: { src: 'audio/bgm-play.mp3', label: '게임 진행' },
+    countdown: { src: 'audio/bgm-countdown.mp3', label: '카운트다운' },
+  };
+
+  /* --------------------------------------------------------- data: games */
+  const TARGET_LABEL = { youth: '청소년', worker: '직장인', senior: '시니어' };
+  const GAMES = [
+    {
+      id: 'balance', icon: '⚖️', title: '밸런스 게임', sub: '둘 중 하나!',
+      desc: 'A와 B, 딱 하나만 고른다면? 취향과 가치관을 웃음으로 드러내는 선택 카드.',
+      targets: ['youth', 'worker', 'senior'], targetLabel: '전체 대상', minutes: 5, bgm: 'play',
+      how: {
+        steps: [
+          '무대에 A·B 카드가 나오면 “둘 중 하나만 고를 수 있다면?” 하고 묻습니다.',
+          '손을 들거나 자리에서 일어나는 방식으로 A 또는 B를 고르게 해요.',
+          '몇 명을 지목해 “왜 그쪽인지” 한마디씩 들어보면 웃음 포인트가 터집니다.',
+          '←/→ 키로 문항 이동, 🎲 랜덤 뽑기로 분위기를 바꿔 보세요.',
+        ],
+        tip: '<b>대상 칩</b>(공통·청소년·직장인·시니어)으로 강의 대상에 딱 맞는 질문만 골라 쓸 수 있어요. 카드를 클릭하면 그쪽을 고른 표시가 됩니다.',
+      },
+    },
+    {
+      id: 'quiz', icon: '🔤', title: '스피드 초성 퀴즈', sub: '초성을 보고 정답을 외쳐요!',
+      desc: '큼직한 초성 카드와 힌트, 정답 공개까지 — 팀 대항으로도 좋아요.',
+      targets: ['youth', 'worker', 'senior'], targetLabel: '전체 대상', minutes: 5, bgm: 'play',
+      how: {
+        steps: [
+          '화면의 큰 초성 카드를 보여주고, 먼저 손을 든 사람이 정답을 외치게 합니다.',
+          '아무도 못 맞히면 💡 힌트 보기로 힌트를 공개하세요.',
+          '✅ 정답 공개를 누르면 정답과 함께 정답 효과음이 울립니다.',
+          '팀 대항이라면 정답 1점! 카테고리 칩으로 일상·학교·직장·심리·상식만 골라 출제할 수 있어요.',
+        ],
+        tip: '<b>진행 팁:</b> 정답을 외친 사람에게 “어떻게 알았어요?”를 물어보면 분위기가 확 살아납니다. ←/→ 키로도 문항을 넘길 수 있어요.',
+      },
+    },
+    {
+      id: 'twotruth', icon: '🕵️', title: '두 개의 진실, 하나의 거짓', sub: '나를 맞혀봐!',
+      desc: '진실 2개와 거짓 1개로 나를 소개하는 자기표현 게임. 단계별 타이머로 진행해요.',
+      targets: ['youth', 'worker', 'senior'], targetLabel: '전체 대상', minutes: 10, bgm: 'countdown',
+      how: {
+        steps: [
+          '작성(1분): 종이에 자신에 대한 문장 3개를 적습니다 — 진실 2개, 거짓 1개.',
+          '발표(30초): 한 사람씩 일어나 문장 3개를 또박또박 읽습니다.',
+          '거수·추측(1분): “거짓은 몇 번?” 동료들이 거짓이라 생각하는 번호에 손을 들어요.',
+          '정답 공개(30초): 거짓을 밝히고 이유를 짧게 나눕니다. 많이 맞힌 사람에게 박수!',
+        ],
+        tip: '<b>단계 카드의 ⏱ 타이머 시작</b> 버튼을 누르면 아래 진행 바의 타이머가 바로 시작돼요. 화면 아래 <b>예시 세트</b>로 먼저 시범을 보여주면 참가자들이 훨씬 쉽게 따라 합니다.',
+      },
+    },
+    {
+      id: 'bingo', icon: '🏁', title: '3분 공통점 찾기', sub: '인간 빙고',
+      desc: '3분 안에 칸에 적힌 특징이 있는 동료를 찾아 체크! 서로 알아가는 빙고 게임.',
+      targets: ['youth', 'worker', 'senior'], targetLabel: '청소년·직장인·시니어', minutes: 3, bgm: 'play',
+      how: {
+        steps: [
+          '참가자 각자 종이에 3×3 또는 4×4 빙고판을 그리고, 화면의 문항을 옮겨 적습니다(또는 화면을 함께 보며 진행).',
+          '“나는 ~다!”에 해당하는 동료를 찾아 이름을 칸에 적고, 화면에서는 해당 칸을 눌러 체크 표시를 해요.',
+          '3분 타이머가 끝나기 전에 가장 많은 칸을 채운 사람이 승리! 모두 채우면 박수·팡파르가 울립니다.',
+          '🔀 셔플 재생성으로 문항과 배치를 새로 뽑고, 3×3/4×4와 대상(청소년·직장인·시니어)을 바꿔 난이도를 조절하세요.',
+        ],
+        tip: '<b>진행 팁:</b> 칸을 채울 때 “안녕하세요, 혹시 ~세요?”라고 직접 물어보게 하면 어색함이 금방 풀립니다. 아래 타이머를 <b>3분</b>으로 맞춰 시작하세요.',
+      },
+    },
+    {
+      id: 'roulette', icon: '🎡', title: '발표자·조 편성 룰렛', sub: '누가 나올까?',
+      desc: '두근두근 룰렛으로 발표자를 뽑고, 2~8개 조로 공평하게 팀을 나눠요.',
+      targets: ['youth', 'worker', 'senior'], targetLabel: '전체 대상', minutes: 3, bgm: 'countdown',
+      how: {
+        steps: [
+          '🎡 발표자 룰렛: 왼쪽 명단에 참가자 이름(또는 번호)을 한 줄에 하나씩 입력하세요.',
+          '🎡 룰렛 돌리기!를 누르면 부드럽게 회전 후 당첨자가 확정되고 팡파르가 울립니다.',
+          '“당첨자 제외”를 켜두면 뽑힌 사람이 명단에서 빠져 다음 차례에는 다시 뽑히지 않아요.',
+          '🧩 조 편성기: 조 수(2~8조)를 고르고 🔀 한 번 더 섞기로 다시 편성할 수 있어요.',
+        ],
+        tip: '<b>공평하게:</b> 인원이 조 수로 나누어떨어지지 않아도 최대 1명 차이로 균등하게 나눠 줍니다. 명단은 룰렛과 조 편성이 함께 사용해요.',
+      },
+    },
+  ];
+
+  /* ------------------------------------------------------ data: balance */
+  const BAL = []; // {a, b, cat}
+  const addBal = (cat, pairs) => pairs.forEach((p) => BAL.push({ a: p[0], b: p[1], cat }));
+
+  addBal('common', [
+    ['민트초코', '반민초'],
+    ['아침형 인간', '저녁형 인간'],
+    ['바다 여행', '산 여행'],
+    ['고양이 집사', '강아지 집사'],
+    ['과거로 시간여행', '미래로 시간여행'],
+    ['호캉스', '캠핑'],
+    ['카페에서 작업', '집에서 작업'],
+    ['여름', '겨울'],
+    ['커피', '차(茶)'],
+    ['혼자 여행', '여럿이 여행'],
+    ['계획대로', '즉흥적으로'],
+    ['명작 영화 1편', '가벼운 예능 10편'],
+    ['뷰 맛집', '맛 맛집'],
+    ['초능력: 투명인간', '초능력: 순간이동'],
+    ['무인도 필수품: 침대', '무인도 필수품: 인터넷'],
+    ['노래방', '영화관'],
+    ['현금', '카드'],
+    ['평생 내가 만든 도시락', '매일 다른 맛집'],
+    ['편지', '카카오톡'],
+    ['새벽 감성', '한낮의 활기'],
+    ['김밥', '라면'],
+    ['독서', '영상 시청'],
+    ['SNS 1년 끊기', '커피 1년 끊기'],
+    ['하루 10분 더 자기', '아침 거르기'],
+  ]);
+  addBal('youth', [
+    ['등교 8시', '등교 9시'],
+    ['수학', '국어'],
+    ['체육 시간', '미술 시간'],
+    ['급식 돈가스', '급식 치킨'],
+    ['방학 길고 숙제 많음', '방학 짧고 숙제 없음'],
+    ['내 방에 PC방', '내 방에 노래방'],
+    ['짝꿍은 단짝', '짝꿍은 좋아하는 사람'],
+    ['시험 전날 벼락치기', '한 달 전부터 계획'],
+    ['조별과제 발표', '조별과제 자료'],
+    ['교복', '자유복'],
+    ['웹툰', '드라마'],
+    ['아침 밥 먹기', '10분 더 자기'],
+    ['손으로 펜 필기', '태블릿 필기'],
+    ['단톡방 알림 켜기', '단톡방 알림 끄기'],
+    ['학교 끝나고 바로 집', '친구와 편의점'],
+    ['하루만 어른 되기', '하루만 초등학생 되기'],
+    ['시험 100점', '수행평가 만점'],
+    ['아이돌 콘서트', '친구와 1박 여행'],
+    ['매운 떡볶이', '달콤한 케이크'],
+    ['겨울 방학', '여름 방학'],
+    ['야외활동', '실내활동'],
+  ]);
+  addBal('worker', [
+    ['재택근무', '사무실 출근'],
+    ['화상회의', '대면회의'],
+    ['오전에 일 집중', '오후에 일 집중'],
+    ['점심시간 1시간', '점심시간 30분'],
+    ['금요일 오후 반차', '월요일 아침 반차'],
+    ['회식 고기', '회식 파스타집'],
+    ['출퇴근 30분', '연봉 200만원↑·출근 1시간'],
+    ['보고서 PPT', '보고서 엑셀'],
+    ['이메일', '메신저'],
+    ['칼퇴근+내일 바쁨', '야근+내일 여유'],
+    ['커피 없는 오후', '음악 없는 출퇴근길'],
+    ['미팅 5분 일찍', '미팅 1분 전'],
+    ['일 잘하는 상사', '마음 편한 상사'],
+    ['동료와 함께', '혼자 끝내기'],
+    ['창가 자리', '모니터 큰 자리'],
+    ['주 4일(10시간)', '주 5일(8시간)'],
+    ['승진', '연봉 20% 인상'],
+    ['회의실 탈출', '휴게실 커피 한 잔'],
+    ['사내 동아리', '퇴근 후 취미 모임'],
+    ['업무 알림 켜기', '알림 끄고 집중'],
+    ['재택 점심 직접 요리', '재택 점심 배달'],
+  ]);
+  addBal('senior', [
+    ['등산', '낚시'],
+    ['새벽 운동', '해 질 녘 산책'],
+    ['손주와 함께', '오랜 친구와 여행'],
+    ['자식과 같이 살기', '부부 둘만 살기'],
+    ['시원한 냉면', '뜨끈한 국밥'],
+    ['아침 뉴스', '저녁 뉴스'],
+    ['종이 신문', '스마트폰 뉴스'],
+    ['텃밭 가꾸기', '장기·바둑'],
+    ['국내 여행', '해외 여행'],
+    ['텃밭에서 기르기', '시장에서 사기'],
+    ['큰 TV 화면', '편안한 소파'],
+    ['옛날 사진', '최신 사진'],
+    ['푹 자는 밤잠', '맛있는 한 끼'],
+    ['손주 생일 잔치', '오랜 친구 모임'],
+    ['청춘으로 돌아가기', '100세까지 건강하게'],
+    ['동네 모임', '가족 모임'],
+    ['오디오북', '큰 글씨 책'],
+    ['카카오톡 음성', '문자 메시지'],
+    ['아침 시장', '저녁 마트'],
+    ['매일 산책', '주말 등산'],
+    ['노래교실', '서예 교실'],
+  ]);
+
+  /* -------------------------------------------------------- data: quiz */
+  const QUIZ = [
+    // 일상
+    { cat: '일상', a: '아이스 아메리카노', h: '커피 종류' },
+    { cat: '일상', a: '무선 이어폰', h: '스마트폰과 함께 쓰는 것' },
+    { cat: '일상', a: '떡볶이', h: '매콤한 분식' },
+    { cat: '일상', a: '미세먼지 마스크', h: '황사·미세먼지 심한 날에 씀' },
+    { cat: '일상', a: '카카오톡 이모티콘', h: '채팅을 귀엽게 꾸며 주는 것' },
+    { cat: '일상', a: '주말 아침 늦잠', h: '토요일의 꿀맛' },
+    { cat: '일상', a: '택배 송장 번호', h: '배송 조회할 때 필요해요' },
+    { cat: '일상', a: '편의점 도시락', h: '바쁜 날 간단한 한 끼' },
+    // 학교
+    { cat: '학교', a: '중간고사', h: '학기 중 첫 번째 시험' },
+    { cat: '학교', a: '수행평가', h: '수업 시간에 하는 평가' },
+    { cat: '학교', a: '급식 시간', h: '점심 종이 울리면' },
+    { cat: '학교', a: '조별 과제', h: '여럿이 함께하는 숙제' },
+    { cat: '학교', a: '방과 후 학교', h: '수업 끝나고 남아서 하는 활동' },
+    { cat: '학교', a: '과학 실험실', h: '현미경과 비커가 있는 곳' },
+    { cat: '학교', a: '체육 시간', h: '운동장에서 뛰어노는 시간' },
+    { cat: '학교', a: '도서관 열람실', h: '조용히 공부하는 곳' },
+    // 직장
+    { cat: '직장', a: '화상 회의', h: '카메라를 켜고 하는 회의' },
+    { cat: '직장', a: '점심시간', h: '하루의 낙' },
+    { cat: '직장', a: '연차 사용', h: '하루 쉬는 휴가' },
+    { cat: '직장', a: '사내 공지', h: '회사에 알리는 글' },
+    { cat: '직장', a: '프로젝트 발표', h: '팀의 결과를 보고하는 자리' },
+    { cat: '직장', a: '재택 근무', h: '집에서 일하기' },
+    { cat: '직장', a: '회식 자리', h: '퇴근 후 함께하는 술자리' },
+    { cat: '직장', a: '퇴근 시간', h: '하루의 끝' },
+    // 심리
+    { cat: '심리', a: '자아 효능감', h: '“나는 해낼 수 있다”는 믿음' },
+    { cat: '심리', a: '긍정 심리학', h: '행복과 강점을 연구하는 학문' },
+    { cat: '심리', a: '스트레스 해소', h: '긴장을 풀어 주는 일' },
+    { cat: '심리', a: '공감 능력', h: '남의 마음을 헤아리는 힘' },
+    { cat: '심리', a: '마음 챙김', h: '지금 여기에 집중하기' },
+    { cat: '심리', a: '번아웃 증후군', h: '일하다가 완전히 소진된 상태' },
+    { cat: '심리', a: '플라시보 효과', h: '가짜 약에서도 나타나는 효과' },
+    { cat: '심리', a: '인지 부조화', h: '생각과 행동이 어긋날 때의 불편함' },
+    // 상식
+    { cat: '상식', a: '태극기 건곤감리', h: '대한민국 국기의 네 괘' },
+    { cat: '상식', a: '지구 온난화', h: '지구가 뜨거워지는 현상' },
+    { cat: '상식', a: '올림픽 오륜기', h: '다섯 개의 고리가 그려진 깃발' },
+    { cat: '상식', a: '유네스코 세계유산', h: '인류가 함께 지켜야 할 보물' },
+    { cat: '상식', a: '한글날', h: '매년 10월 9일' },
+    { cat: '상식', a: '세종대왕', h: '한글을 만든 왕' },
+  ];
+  const INITIALS = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  function chosungOf(str) {
+    return Array.from(str).map((ch) => {
+      const c = ch.charCodeAt(0);
+      if (c >= 0xac00 && c <= 0xd7a3) return INITIALS[Math.floor((c - 0xac00) / 588)];
+      return ch;
+    }).join('');
+  }
+  QUIZ.forEach((q) => { q.cs = chosungOf(q.a); });
+
+  /* --------------------------------------------------- data: two truths */
+  const TT = {
+    youth: [
+      { claims: ['나는 오늘 아침 라면을 먹고 왔다', '나는 축구를 좋아한다', '나는 3개 국어를 할 수 있다'], lie: 2 },
+      { claims: ['나는 인라인 스케이트를 탈 줄 안다', '나는 비행기를 한 번도 못 타봤다', '나는 귀신을 본 적이 있다'], lie: 0 },
+      { claims: ['나는 수영을 할 줄 안다', '나는 일주일에 세 번 이상 운동을 한다', '나는 고양이를 무서워한다'], lie: 2 },
+    ],
+    worker: [
+      { claims: ['나는 아침에 반드시 커피를 마신다', '나는 회의 중 졸았던 적이 있다', '나는 사표를 낸 적이 두 번 있다'], lie: 2 },
+      { claims: ['나는 운전면허가 없다', '나는 10년 넘게 한 회사에 다닌 적이 있다', '나는 워크숍 장기자랑에서 상을 받았다'], lie: 0 },
+      { claims: ['나는 매운 음식을 잘 먹는다', '나는 번지점프를 해봤다', '나는 요리를 즐기는 편이다'], lie: 1 },
+    ],
+    senior: [
+      { claims: ['나는 등산을 자주 간다', '나는 30년 넘게 한 직장을 다녔다', '나는 서핑을 해봤다'], lie: 2 },
+      { claims: ['나는 자동차 운전을 30년 넘게 했다', '나는 밤새 게임을 해봤다', '나는 자식 결혼식을 올렸다'], lie: 1 },
+      { claims: ['나는 젊은 시절 디스코를 춰봤다', '나는 악기를 배운 적이 없다', '나는 여행지에서 길을 잃어본 적이 있다'], lie: 1 },
+    ],
+  };
+
+  /* ----------------------------------------------------- data: bingo */
+  const BINGO = {
+    youth: [
+      '오늘 아침 밥을 먹었다', '반려동물을 키운 적 있다', '해외여행을 가봤다', '매일 유튜브를 1시간 이상 본다',
+      '좋아하는 아이돌이 있다', '운동을 주 2회 이상 한다', '안경이나 렌즈를 쓴다', '생일이 1~6월이다',
+      '노래방에서 마이크를 놓지 못한다', '새 학기 첫날 설렌 적 있다', '웹툰을 정주행한 적 있다', '별명이 있다',
+      '매운 음식을 잘 먹는다', '혼자 버스·지하철을 타봤다', '시험 전날 벼락치기를 해봤다', '게임을 주 3회 이상 한다',
+      '좋아하는 선생님이 있다', '휴대폰 배경이 사진이다', 'PC방에 가본 적 있다', '이어폰을 항상 들고 다닌다',
+      '간식으로 떡볶이를 좋아한다', '글씨가 반듯한 편이다', '새벽까지 깨어 있어 본 적 있다', '수학을 좋아한다',
+    ],
+    worker: [
+      '출근길에 커피를 산다', '재택근무를 해봤다', '점심 메뉴를 매일 고민한다', '엑셀 단축키를 3개 이상 안다',
+      '회의 중 졸린 적 있다', '출퇴근 시간이 30분 이상이다', '회식에 빠진 적이 없다', '커피를 하루 2잔 이상 마신다',
+      '해외 출장을 가봤다', '명함을 갖고 다닌다', 'PPT 발표를 해봤다', '점심 산책을 좋아한다',
+      '운전면허가 있다', '칼퇴근을 자주 한다', '이직을 해본 적 있다', '반려동물을 키운다',
+      '주말에도 업무 메신저를 확인한다', '취미가 2개 이상 있다', '생일이 7~12월이다', '매운 음식을 잘 먹는다',
+      '안경을 쓴다', '좋아하는 영화를 3번 이상 봤다', '여행 계획 세우는 걸 좋아한다', '등산을 해봤다',
+    ],
+    senior: [
+      '손주가 있다', '운전면허가 있다', '등산을 즐긴다', '아침 7시 전에 일어난다',
+      '커피보다 녹차를 좋아한다', '여행을 다녀온 적 있다', '노래방을 좋아한다', '텃밭이나 화분을 가꾼다',
+      '매일 산책한다', '스마트폰으로 사진을 찍는다', '카카오톡을 한다', '생일이 1~6월이다',
+      '손주에게 용돈을 줘봤다', '매운 음식을 좋아한다', '뉴스를 매일 본다', '오랜 친구가 3명 이상 있다',
+      '해외여행을 가봤다', '악기나 노래를 배워본 적 있다', '건강검진을 매년 받는다', '봉사활동을 해봤다',
+      '시장보기를 좋아한다', '동네 모임에 나간다', '글씨가 또박또박하다', '젊은이에게 조언을 해준 적 있다',
+    ],
+  };
+
+  /* ================================================================ TOAST */
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('is-show'), 2200);
+  }
+
+  /* ================================================================== SFX */
+  let actx = null;
+  let master = null;
+  let noiseBuf = null;
+  let muted = false;
+
+  function getCtx() {
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try {
+        actx = new AC();
+        master = actx.createGain();
+        master.gain.value = muted ? 0 : 1;
+        master.connect(actx.destination);
+      } catch (e) { return null; }
+    }
+    if (actx.state === 'suspended') { try { actx.resume(); } catch (e) {} }
+    return actx;
+  }
+  function getNoise(c) {
+    if (!noiseBuf) {
+      const len = Math.floor(c.sampleRate * 2);
+      noiseBuf = c.createBuffer(1, len, c.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return noiseBuf;
+  }
+  function tone(freq, t0, dur, opts) {
+    const c = getCtx(); if (!c) return;
+    opts = opts || {};
+    const t = c.currentTime + t0;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = opts.type || 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    if (opts.freqEnd) o.frequency.exponentialRampToValueAtTime(opts.freqEnd, t + dur);
+    const peak = opts.gain == null ? 0.18 : opts.gain;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noise(t0, dur, opts) {
+    const c = getCtx(); if (!c) return;
+    opts = opts || {};
+    const t = c.currentTime + t0;
+    const src = c.createBufferSource();
+    src.buffer = getNoise(c);
+    src.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = opts.type || 'bandpass';
+    f.frequency.setValueAtTime(opts.freq || 2000, t);
+    f.Q.value = opts.q || 0.8;
+    const g = c.createGain();
+    const peak = opts.gain == null ? 0.12 : opts.gain;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + Math.min(0.02, dur * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start(t); src.stop(t + dur + 0.05);
+  }
+
+  const SFX = {
+    dingdong() {
+      tone(659.25, 0, 0.55, { type: 'triangle', gain: 0.22 });
+      tone(1318.5, 0, 0.35, { type: 'sine', gain: 0.06 });
+      tone(523.25, 0.34, 0.9, { type: 'triangle', gain: 0.22 });
+      tone(1046.5, 0.34, 0.55, { type: 'sine', gain: 0.06 });
+    },
+    correct() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.085, 0.34, { type: 'triangle', gain: 0.2 }));
+      tone(1046.5, 0.36, 0.75, { type: 'triangle', gain: 0.12 });
+      tone(1318.5, 0.36, 0.75, { type: 'sine', gain: 0.08 });
+    },
+    buzzer() {
+      tone(118, 0, 0.68, { type: 'sawtooth', gain: 0.16 });
+      tone(124.5, 0, 0.68, { type: 'square', gain: 0.07 });
+    },
+    fanfare() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.11, 0.28, { type: 'triangle', gain: 0.18 }));
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f) => tone(f, 0.46, 1.0, { type: 'triangle', gain: 0.09 }));
+      noise(0.42, 1.7, { freq: 2200, q: 0.5, gain: 0.09 });
+      noise(0.5, 1.5, { freq: 900, q: 0.6, gain: 0.06 });
+      for (let i = 0; i < 26; i++) noise(0.42 + Math.random() * 1.35, 0.04, { freq: 1200 + Math.random() * 2200, q: 2, gain: 0.05 });
+    },
+    drumroll() {
+      for (let i = 0; i < 28; i++) {
+        const t = i * 0.055;
+        noise(t, 0.06, { freq: 1300 + i * 25, q: 1.6, gain: 0.035 + i * 0.0035 });
+      }
+      noise(1.56, 0.5, { freq: 5000, type: 'highpass', gain: 0.11 });
+      tone(95, 1.56, 0.5, { type: 'sine', gain: 0.24, freqEnd: 45 });
+    },
+    alarm() {
+      for (let r = 0; r < 2; r++) {
+        for (let i = 0; i < 3; i++) tone(880, r * 0.72 + i * 0.2, 0.14, { type: 'square', gain: 0.12 });
+      }
+      tone(1174.7, 1.44, 0.55, { type: 'triangle', gain: 0.16 });
+    },
+  };
+  function playSfx(name) {
+    try { if (SFX[name]) SFX[name](); } catch (e) { /* audio unavailable */ }
+    const btn = $('.sfx-btn[data-sfx="' + name + '"]');
+    if (btn) { btn.classList.add('is-hit'); setTimeout(() => btn.classList.remove('is-hit'), 220); }
+  }
+
+  /* ================================================================== BGM */
+  const bgm = {
+    key: 'welcome', playing: false, loop: true, vol: 70,
+    els: {},
+  };
+  Object.keys(BGM).forEach((k) => {
+    const a = document.createElement('audio');
+    a.id = 'audio-' + k;
+    a.src = BGM[k].src;
+    a.preload = 'metadata';
+    a.loop = true;
+    a.volume = bgm.vol / 100;
+    a.setAttribute('data-track', k);
+    document.body.appendChild(a);
+    bgm.els[k] = a;
+  });
+
+  function updateBgmTime() {
+    const a = bgm.els[bgm.key];
+    const cur = a ? a.currentTime : 0;
+    const dur = a && isFinite(a.duration) ? a.duration : 0;
+    $('#bgmTime').textContent = fmtTime(cur) + ' / ' + fmtTime(dur);
+    $('#bgmBar').style.width = dur ? Math.min(100, (cur / dur) * 100) + '%' : '0%';
+  }
+  function setPlayUI() {
+    const btn = $('#bgmPlay');
+    btn.textContent = bgm.playing ? '⏸' : '▶';
+    btn.setAttribute('aria-pressed', bgm.playing ? 'true' : 'false');
+    btn.setAttribute('aria-label', bgm.playing ? 'BGM 일시정지' : 'BGM 재생');
+  }
+  function updateTrackUI() {
+    $$('#bgmTracks button').forEach((b) => b.classList.toggle('is-active', b.dataset.track === bgm.key));
+  }
+  function playBgm() {
+    const a = bgm.els[bgm.key];
+    getCtx(); // unlock web audio on gesture too
+    let p;
+    try { p = a.play(); } catch (e) { p = null; }
+    if (p && p.then) {
+      p.then(() => { bgm.playing = true; setPlayUI(); })
+        .catch(() => { bgm.playing = false; setPlayUI(); toast('브라우저가 자동 재생을 막았어요 — ▶ 버튼을 한 번 눌러 주세요'); });
+    } else {
+      bgm.playing = true; setPlayUI();
+    }
+  }
+  function pauseBgm() {
+    bgm.els[bgm.key].pause();
+    bgm.playing = false; setPlayUI();
+  }
+  function togglePlay() { if (bgm.playing) pauseBgm(); else playBgm(); }
+  function selectTrack(key, autoplay) {
+    if (!BGM[key]) return;
+    const wasPlaying = bgm.playing;
+    if (key !== bgm.key) {
+      bgm.els[bgm.key].pause();
+      bgm.key = key;
+      updateTrackUI();
+      updateBgmTime();
+    }
+    if (autoplay || wasPlaying) playBgm();
+  }
+  function applyVolume() {
+    Object.keys(bgm.els).forEach((k) => { bgm.els[k].volume = muted ? 0 : bgm.vol / 100; });
+    if (master) master.gain.value = muted ? 0 : 1;
+    $('#bgmVolTxt').textContent = muted ? '0' : String(bgm.vol);
+    $('#bgmVol').value = muted ? 0 : bgm.vol;
+    $('#bgmMute').textContent = muted ? '🔇' : '🔊';
+    $('#bgmMute').classList.toggle('is-muted', muted);
+    $('#bgmMute').setAttribute('aria-pressed', muted ? 'true' : 'false');
+  }
+  function toggleMute() { muted = !muted; applyVolume(); toast(muted ? '🔇 음소거' : '🔊 소리 켜짐'); }
+
+  $('#bgmPlay').addEventListener('click', togglePlay);
+  $('#bgmTracks').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-track]'); if (!b) return;
+    selectTrack(b.dataset.track, false);
+  });
+  $('#bgmLoop').addEventListener('click', () => {
+    bgm.loop = !bgm.loop;
+    const b = $('#bgmLoop');
+    b.classList.toggle('is-on', bgm.loop);
+    b.setAttribute('aria-pressed', bgm.loop ? 'true' : 'false');
+    Object.keys(bgm.els).forEach((k) => { bgm.els[k].loop = bgm.loop; });
+    toast(bgm.loop ? '🔁 반복 재생 켜짐' : '➡️ 반복 재생 꺼짐');
+  });
+  $('#bgmVol').addEventListener('input', (e) => {
+    const v = parseInt(e.target.value, 10) || 0;
+    if (v > 0 && muted) muted = false;
+    bgm.vol = v; applyVolume();
+  });
+  $('#bgmMute').addEventListener('click', toggleMute);
+  Object.keys(bgm.els).forEach((k) => {
+    const a = bgm.els[k];
+    a.addEventListener('loadedmetadata', () => { if (k === bgm.key) updateBgmTime(); });
+    a.addEventListener('durationchange', () => { if (k === bgm.key) updateBgmTime(); });
+    a.addEventListener('timeupdate', () => { if (k === bgm.key) updateBgmTime(); });
+    a.addEventListener('ended', () => { if (!bgm.loop && k === bgm.key) { bgm.playing = false; setPlayUI(); } });
+  });
+  updateTrackUI(); updateBgmTime(); setPlayUI();
+
+  $('#dock').addEventListener('click', (e) => {
+    const b = e.target.closest('.sfx-btn[data-sfx]');
+    if (b) playSfx(b.dataset.sfx);
+  });
+
+  /* ================================================================ TIMER */
+  const timer = { total: 180, remaining: 180, running: false, endAt: 0, iv: null };
+
+  function timerDisplay() {
+    const sec = Math.max(0, Math.ceil(timer.remaining - 1e-6));
+    const el = $('#timerDisp');
+    el.textContent = pad2(Math.floor(sec / 60)) + ':' + pad2(sec % 60);
+    el.classList.toggle('is-warn', timer.running && timer.remaining <= 10.001 && timer.remaining > 0);
+    el.classList.toggle('is-done', !timer.running && timer.remaining <= 0.001);
+    $('#timerStart').textContent = timer.running ? '⏸ 일시정지' : (timer.remaining < timer.total - 0.001 ? '▶ 계속' : '▶ 시작');
+  }
+  function timerStop() {
+    timer.running = false;
+    if (timer.iv) { clearInterval(timer.iv); timer.iv = null; }
+  }
+  function timerSet(sec) {
+    timerStop();
+    timer.total = sec; timer.remaining = sec;
+    $$('#timerPresets button').forEach((b) => b.classList.toggle('is-active', parseInt(b.dataset.sec, 10) === sec));
+    timerDisplay();
+  }
+  function timerStart() {
+    if (timer.running) { // pause
+      timer.remaining = Math.max(0, (timer.endAt - Date.now()) / 1000);
+      timerStop(); timerDisplay();
+      return;
+    }
+    if (timer.remaining <= 0.001) timer.remaining = timer.total;
+    timer.endAt = Date.now() + timer.remaining * 1000;
+    timer.running = true;
+    timer.iv = setInterval(() => {
+      timer.remaining = (timer.endAt - Date.now()) / 1000;
+      if (timer.remaining <= 0) { timerFinish(); }
+      else timerDisplay();
+    }, 100);
+    timerDisplay();
+  }
+  function timerFinish() {
+    timerStop();
+    timer.remaining = 0;
+    timerDisplay();
+    playSfx('alarm');
+    toast('⏱ 시간 종료!');
+    const dockT = $('#dockTimer');
+    dockT.classList.remove('is-ringing');
+    void dockT.offsetWidth;
+    dockT.classList.add('is-ringing');
+    setTimeout(() => dockT.classList.remove('is-ringing'), 2400);
+  }
+  $('#timerPresets').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-sec]'); if (!b) return;
+    timerSet(parseInt(b.dataset.sec, 10));
+  });
+  $('#timerStart').addEventListener('click', timerStart);
+  $('#timerReset').addEventListener('click', () => timerSet(timer.total));
+  timerSet(180);
+
+  /* ================================================================= HOME */
+  const filter = { target: 'all', time: 'all' };
+  let activeGame = null;
+
+  function targetsLabel(g) {
+    if (g.targetLabel) return g.targetLabel;
+    return g.targets.map((t) => TARGET_LABEL[t]).join('·');
+  }
+  function renderHome() {
+    const grid = $('#gameGrid');
+    const list = GAMES.filter((g) => (filter.target === 'all' || g.targets.indexOf(filter.target) >= 0) &&
+      (filter.time === 'all' || g.minutes === parseInt(filter.time, 10)));
+    if (!list.length) {
+      grid.innerHTML = '<div class="empty-state">조건에 맞는 게임이 없어요. 다른 대상이나 시간을 골라 보세요.</div>';
+      return;
+    }
+    grid.innerHTML = list.map((g) => (
+      '<button class="game-card" type="button" data-id="' + g.id + '">' +
+        '<span class="gc-icon" aria-hidden="true">' + g.icon + '</span>' +
+        '<span class="gc-start" aria-hidden="true">→</span>' +
+        '<span class="gc-title">' + esc(g.title) + '<small>' + esc(g.sub) + '</small></span>' +
+        '<span class="gc-desc">' + esc(g.desc) + '</span>' +
+        '<span class="gc-badges">' +
+          '<span class="badge badge--tag">👥 ' + esc(targetsLabel(g)) + '</span>' +
+          '<span class="badge badge--time">⏱ 추천 ' + g.minutes + '분</span>' +
+          '<span class="badge badge--bgm">🎵 ' + esc(BGM[g.bgm].label) + ' BGM 자동 매칭</span>' +
+        '</span>' +
+      '</button>'
+    )).join('');
+  }
+  $('#filterTarget').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    filter.target = b.dataset.filterTarget;
+    $$('#filterTarget button').forEach((x) => x.classList.toggle('is-active', x === b));
+    renderHome();
+  });
+  $('#filterTime').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    filter.time = b.dataset.filterTime;
+    $$('#filterTime button').forEach((x) => x.classList.toggle('is-active', x === b));
+    renderHome();
+  });
+  $('#gameGrid').addEventListener('click', (e) => {
+    const card = e.target.closest('.game-card'); if (!card) return;
+    openGame(card.dataset.id);
+  });
+
+  /* ============================================================ NAVIGATION */
+  function openGame(id) {
+    const g = GAMES.find((x) => x.id === id); if (!g) return;
+    activeGame = id;
+    $('#view-home').hidden = true;
+    $('#view-game').hidden = false;
+    $('#gameTitle').textContent = g.title + ' · ' + g.sub;
+    $('#gameBadges').innerHTML =
+      '<span class="badge badge--tag">👥 ' + esc(targetsLabel(g)) + '</span>' +
+      '<span class="badge badge--time">⏱ 추천 ' + g.minutes + '분</span>' +
+      '<span class="badge badge--bgm">🎵 ' + esc(BGM[g.bgm].label) + ' BGM</span>';
+    $$('.pane').forEach((p) => { p.hidden = p.dataset.game !== id; });
+    closeHow();
+    $('#main').scrollTop = 0;
+
+    if (id === 'balance') renderBalance();
+    if (id === 'quiz') renderQuiz();
+    if (id === 'twotruth') renderTT();
+    if (id === 'bingo') buildBingo();
+    if (id === 'roulette') { updateNames(); if (rl.tab === 'teams') renderTeams(); else drawWheel(); }
+
+    // 추천 BGM 자동 매칭 + 재생
+    selectTrack(g.bgm, true);
+  }
+  function goHome() {
+    activeGame = null;
+    closeHow();
+    $('#view-game').hidden = true;
+    $('#view-home').hidden = false;
+    $('#main').scrollTop = 0;
+  }
+  $('#backBtn').addEventListener('click', goHome);
+
+  /* ---------------------------------------------------------- how modal */
+  function renderHow(id) {
+    const g = GAMES.find((x) => x.id === id); if (!g) return;
+    $('#howTitle').textContent = g.title + ' — 게임 방법';
+    $('#howBody').innerHTML =
+      '<ol class="how-steps">' + g.how.steps.map((s) => '<li><span>' + esc(s) + '</span></li>').join('') + '</ol>' +
+      '<div class="how-tip">' + g.how.tip + '</div>' +
+      '<div class="how-keys">⌨️ 단축키 — <b>Space</b> BGM 재생/일시정지 · <b>←/→</b> 문항 이동 · <b>M</b> 음소거 · <b>Esc</b> 닫기</div>';
+  }
+  function openHow() {
+    if (!activeGame) return;
+    renderHow(activeGame);
+    $('#howModal').hidden = false;
+    $('#howBtn').setAttribute('aria-expanded', 'true');
+    $('#howClose').focus();
+  }
+  function closeHow() {
+    const m = $('#howModal'); if (!m || m.hidden) return;
+    m.hidden = true;
+    $('#howBtn').setAttribute('aria-expanded', 'false');
+  }
+  $('#howBtn').addEventListener('click', () => {
+    if ($('#howModal').hidden) openHow(); else closeHow();
+  });
+  $('#howClose').addEventListener('click', closeHow);
+  $('#howBackdrop').addEventListener('click', closeHow);
+
+  /* =============================================================== BALANCE */
+  const bal = { cat: 'all', list: [], idx: 0, picked: null };
+  function buildBal() {
+    bal.list = BAL.filter((q) => bal.cat === 'all' || q.cat === bal.cat);
+    bal.idx = 0; bal.picked = null;
+  }
+  function renderBalance() {
+    if (!bal.list.length) buildBal();
+    const q = bal.list[bal.idx];
+    $('#balAText').textContent = q.a;
+    $('#balBText').textContent = q.b;
+    $('#balIndex').textContent = (bal.idx + 1) + ' / ' + bal.list.length;
+    const a = $('#balA'), b = $('#balB');
+    a.classList.remove('is-picked', 'is-dim');
+    b.classList.remove('is-picked', 'is-dim');
+    a.querySelector('.bal-text').style.animation = 'none';
+    void a.offsetWidth;
+    a.style.animation = 'none'; b.style.animation = 'none';
+    void a.offsetWidth;
+    a.style.animation = ''; b.style.animation = '';
+  }
+  function balStep(d) {
+    bal.idx = (bal.idx + d + bal.list.length) % bal.list.length;
+    bal.picked = null; renderBalance();
+  }
+  $('#balPrev').addEventListener('click', () => balStep(-1));
+  $('#balNext').addEventListener('click', () => balStep(1));
+  $('#balRandom').addEventListener('click', () => {
+    if (bal.list.length < 2) return;
+    let n = bal.idx;
+    while (n === bal.idx) n = Math.floor(Math.random() * bal.list.length);
+    bal.idx = n; bal.picked = null; renderBalance();
+  });
+  $('#balTargets').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-bt]'); if (!b) return;
+    bal.cat = b.dataset.bt;
+    $$('#balTargets button').forEach((x) => x.classList.toggle('is-active', x === b));
+    buildBal(); renderBalance();
+  });
+  function pickBal(side) {
+    bal.picked = side;
+    const a = $('#balA'), b = $('#balB');
+    a.classList.toggle('is-picked', side === 'a');
+    b.classList.toggle('is-picked', side === 'b');
+    a.classList.toggle('is-dim', side === 'b');
+    b.classList.toggle('is-dim', side === 'a');
+    try { playSfx('dingdong'); } catch (e) {}
+  }
+  $('#balA').addEventListener('click', () => pickBal('a'));
+  $('#balB').addEventListener('click', () => pickBal('b'));
+
+  /* ================================================================== QUIZ */
+  const quiz = { cat: 'all', list: [], idx: 0, hint: false, answer: false };
+  function buildQuiz() {
+    quiz.list = QUIZ.filter((q) => quiz.cat === 'all' || q.cat === quiz.cat);
+    quiz.idx = 0; quiz.hint = false; quiz.answer = false;
+  }
+  function renderQuiz() {
+    if (!quiz.list.length) buildQuiz();
+    const q = quiz.list[quiz.idx];
+    $('#quizCat').textContent = q.cat;
+    $('#quizIndex').textContent = (quiz.idx + 1) + ' / ' + quiz.list.length;
+    const cs = $('#quizChosung');
+    cs.textContent = q.cs;
+    cs.style.animation = 'none'; void cs.offsetWidth; cs.style.animation = '';
+    const hint = $('#quizHint');
+    hint.hidden = !quiz.hint;
+    hint.textContent = '💡 힌트: ' + q.h;
+    const ans = $('#quizAnswer');
+    ans.hidden = !quiz.answer;
+    ans.textContent = quiz.answer ? '정답: ' + q.a : '';
+    const hb = $('#quizHintBtn'), rb = $('#quizRevealBtn');
+    hb.setAttribute('aria-expanded', quiz.hint ? 'true' : 'false');
+    hb.textContent = quiz.hint ? '💡 힌트 숨기기' : '💡 힌트 보기';
+    rb.setAttribute('aria-expanded', quiz.answer ? 'true' : 'false');
+    rb.textContent = quiz.answer ? '🙈 정답 숨기기' : '✅ 정답 공개';
+  }
+  function quizStep(d) {
+    quiz.idx = (quiz.idx + d + quiz.list.length) % quiz.list.length;
+    quiz.hint = false; quiz.answer = false; renderQuiz();
+  }
+  $('#quizPrev').addEventListener('click', () => quizStep(-1));
+  $('#quizNext').addEventListener('click', () => quizStep(1));
+  $('#quizRandom').addEventListener('click', () => {
+    if (quiz.list.length < 2) return;
+    let n = quiz.idx;
+    while (n === quiz.idx) n = Math.floor(Math.random() * quiz.list.length);
+    quiz.idx = n; quiz.hint = false; quiz.answer = false; renderQuiz();
+  });
+  $('#quizCats').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-qc]'); if (!b) return;
+    quiz.cat = b.dataset.qc;
+    $$('#quizCats button').forEach((x) => x.classList.toggle('is-active', x === b));
+    buildQuiz(); renderQuiz();
+  });
+  $('#quizHintBtn').addEventListener('click', () => {
+    quiz.hint = !quiz.hint;
+    if (quiz.hint) playSfx('dingdong');
+    renderQuiz();
+  });
+  $('#quizRevealBtn').addEventListener('click', () => {
+    quiz.answer = !quiz.answer;
+    if (quiz.answer) playSfx('correct');
+    renderQuiz();
+  });
+
+  /* ============================================================= TWO TRUTHS */
+  const tt = { target: 'youth' };
+  function renderTT() {
+    $$('#ttTargets button').forEach((b) => b.classList.toggle('is-active', b.dataset.tt === tt.target));
+    const sets = TT[tt.target];
+    $('#ttExGrid').innerHTML = sets.map((s, si) => (
+      '<div class="tt-card" data-set="' + si + '">' +
+        '<span class="tt-card-label">예시 세트 ' + (si + 1) + '</span>' +
+        s.claims.map((c, ci) => (
+          '<div class="tt-claim' + (ci === s.lie ? ' is-lie' : '') + '"><b>' + (ci + 1) + '</b><span>' + esc(c) + '</span>' +
+          (ci === s.lie ? '<span class="lie-tag">거짓</span>' : '') + '</div>'
+        )).join('') +
+        '<button class="btn btn--outline btn--sm tt-reveal" type="button">👀 거짓 보기</button>' +
+      '</div>'
+    )).join('');
+  }
+  $('#ttTargets').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-tt]'); if (!b) return;
+    tt.target = b.dataset.tt; renderTT();
+  });
+  $('#ttExGrid').addEventListener('click', (e) => {
+    const b = e.target.closest('.tt-reveal'); if (!b) return;
+    const card = b.closest('.tt-card');
+    const on = card.classList.toggle('is-shown');
+    b.textContent = on ? '🙈 거짓 숨기기' : '👀 거짓 보기';
+    if (on) playSfx('dingdong');
+  });
+  $('#ttSteps').addEventListener('click', (e) => {
+    const b = e.target.closest('.tt-timer'); if (!b) return;
+    const sec = parseInt(b.dataset.sec, 10) || 60;
+    playSfx('dingdong');
+    timerSet(sec);
+    timerStart();
+    toast('⏱ ' + (sec >= 60 ? (sec / 60) + '분' : sec + '초') + ' 타이머를 시작했어요');
+  });
+
+  /* ================================================================= BINGO */
+  const bingo = { size: 3, target: 'youth', cells: [], checked: new Set() };
+  function buildBingo() {
+    bingo.size = bingo.size || 3;
+    const pool = shuffle(BINGO[bingo.target].slice());
+    const n = bingo.size * bingo.size;
+    bingo.cells = pool.slice(0, n);
+    bingo.checked = new Set();
+    renderBingo();
+  }
+  function renderBingo() {
+    const grid = $('#bingoGrid');
+    grid.dataset.size = String(bingo.size);
+    grid.innerHTML = bingo.cells.map((c, i) => (
+      '<button class="bingo-cell' + (bingo.checked.has(i) ? ' is-checked' : '') + '" type="button" data-i="' + i + '" aria-pressed="' + (bingo.checked.has(i) ? 'true' : 'false') + '" style="animation-delay:' + (i * 18) + 'ms">' + esc(c) + '</button>'
+    )).join('');
+    updateBingoProgress();
+  }
+  function updateBingoProgress() {
+    $('#bingoProgress').textContent = '체크 ' + bingo.checked.size + ' / ' + bingo.cells.length;
+    $$('#bingoSize button').forEach((b) => b.classList.toggle('is-active', parseInt(b.dataset.size, 10) === bingo.size));
+    $$('#bingoTarget button').forEach((b) => b.classList.toggle('is-active', b.dataset.bt2 === bingo.target));
+  }
+  $('#bingoGrid').addEventListener('click', (e) => {
+    const cell = e.target.closest('.bingo-cell'); if (!cell) return;
+    const i = parseInt(cell.dataset.i, 10);
+    if (bingo.checked.has(i)) bingo.checked.delete(i); else bingo.checked.add(i);
+    cell.classList.toggle('is-checked', bingo.checked.has(i));
+    cell.setAttribute('aria-pressed', bingo.checked.has(i) ? 'true' : 'false');
+    updateBingoProgress();
+    if (bingo.checked.size === bingo.cells.length) { playSfx('fanfare'); toast('🎉 빙고 완성! 모두 채웠어요'); }
+    else playSfx('dingdong');
+  });
+  $('#bingoShuffle').addEventListener('click', () => { buildBingo(); playSfx('dingdong'); });
+  $('#bingoSize').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-size]'); if (!b) return;
+    bingo.size = parseInt(b.dataset.size, 10); buildBingo();
+  });
+  $('#bingoTarget').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-bt2]'); if (!b) return;
+    bingo.target = b.dataset.bt2; buildBingo();
+  });
+
+  /* ============================================================== ROULETTE */
+  const rl = { tab: 'wheel', rotation: 0, spinning: false };
+  const PALETTE = ['#1F6E5C', '#E76F51', '#E9B44C', '#4C7A96', '#C97B84', '#6E8F6B', '#745C8A', '#D69128', '#2E927B', '#436C96'];
+
+  function getNames() {
+    return $('#rlNames').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  }
+  function lum(hex) {
+    const c = hex.replace('#', '');
+    const r = parseInt(c.substr(0, 2), 16), g = parseInt(c.substr(2, 2), 16), b = parseInt(c.substr(4, 2), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  }
+  function drawWheel() {
+    const cv = $('#rlCanvas'); if (!cv) return;
+    const ctx = cv.getContext('2d');
+    const W = cv.width, cx = W / 2, cy = W / 2, R = W / 2 - 12;
+    ctx.clearRect(0, 0, W, W);
+    const names = getNames();
+    const ink = getComputedStyle(document.body).getPropertyValue('--ink').trim() || '#1C2420';
+    const panel = getComputedStyle(document.body).getPropertyValue('--panel-2').trim() || '#F5F0E7';
+    if (!names.length) {
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fillStyle = panel; ctx.fill();
+      ctx.fillStyle = ink; ctx.font = '700 30px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('이름을 입력하세요', cx, cy);
+      return;
+    }
+    const n = names.length, seg = (Math.PI * 2) / n;
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(rl.rotation);
+    for (let i = 0; i < n; i++) {
+      const a0 = i * seg, a1 = a0 + seg;
+      const color = PALETTE[i % PALETTE.length];
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, a0, a1); ctx.closePath();
+      ctx.fillStyle = color; ctx.fill();
+      ctx.lineWidth = n > 24 ? 2 : 4; ctx.strokeStyle = 'rgba(255,253,248,.6)'; ctx.stroke();
+      ctx.save();
+      const mid = a0 + seg / 2;
+      ctx.rotate(mid);
+      ctx.textBaseline = 'middle';
+      const fs = Math.max(18, Math.min(46, Math.floor(560 / n) + 8));
+      ctx.font = '800 ' + fs + 'px "Noto Sans KR", sans-serif';
+      const label = names[i].length > 10 ? names[i].slice(0, 10) + '…' : names[i];
+      ctx.fillStyle = lum(color) > 0.6 ? '#1C2420' : '#FFFDF8';
+      // 왼쪽 반원 글자는 뒤집어서 똑바로 읽히게
+      if (Math.cos(rl.rotation + mid) < 0) {
+        ctx.rotate(Math.PI); ctx.textAlign = 'left';
+        ctx.fillText(label, -(R - 28), 0);
+      } else {
+        ctx.textAlign = 'right';
+        ctx.fillText(label, R - 28, 0);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.lineWidth = 12; ctx.strokeStyle = ink; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, R - 8, 0, Math.PI * 2);
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,253,248,.35)'; ctx.stroke();
+  }
+  function updateNames() {
+    const names = getNames();
+    $('#rlCount').textContent = names.length + '명';
+    if (rl.tab === 'wheel') drawWheel();
+  }
+  function showWinner(name) {
+    const el = $('#rlWinner');
+    el.innerHTML = '🎉 당첨! <b>' + esc(name) + '</b>';
+    el.hidden = false;
+  }
+  function spinWheel() {
+    if (rl.spinning) return;
+    const names = getNames();
+    if (!names.length) { toast('참가자 이름을 먼저 입력해 주세요'); return; }
+    if (names.length === 1) { showWinner(names[0]); playSfx('fanfare'); return; }
+    rl.spinning = true;
+    const btn = $('#rlSpin');
+    btn.disabled = true; btn.textContent = '🎡 돌아가는 중…';
+    $('#rlWinner').hidden = true;
+    playSfx('drumroll');
+    const n = names.length, seg = (Math.PI * 2) / n;
+    const start = rl.rotation;
+    const turns = Math.PI * 2 * (6 + Math.random() * 3);
+    const target = start + turns + Math.random() * Math.PI * 2;
+    const dur = 4200;
+    const t0 = performance.now();
+    function frame(now) {
+      const t = Math.min(1, (now - t0) / dur);
+      const e = 1 - Math.pow(1 - t, 4);
+      rl.rotation = start + (target - start) * e;
+      drawWheel();
+      if (t < 1) { requestAnimationFrame(frame); } else { finishSpin(names, seg); }
+    }
+    requestAnimationFrame(frame);
+  }
+  function finishSpin(names, seg) {
+    const TWO = Math.PI * 2;
+    rl.rotation = ((rl.rotation % TWO) + TWO) % TWO;
+    const pointer = Math.PI * 1.5; // top (12시 방향)
+    const local = (((pointer - rl.rotation) % TWO) + TWO) % TWO;
+    const idx = Math.floor(local / seg + 1e-9) % names.length;
+    const winner = names[idx];
+    showWinner(winner);
+    playSfx('fanfare');
+    rl.spinning = false;
+    const btn = $('#rlSpin');
+    btn.disabled = false; btn.textContent = '🎡 룰렛 돌리기!';
+    if ($('#rlExclude').checked && names.length > 1) {
+      const lines = $('#rlNames').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      lines.splice(idx, 1);
+      $('#rlNames').value = lines.join('\n');
+      $('#rlCount').textContent = lines.length + '명';
+      toast('🎯 ' + winner + ' 님은 명단에서 제외했어요');
+      setTimeout(() => { rl.rotation = 0; drawWheel(); }, 2400);
+    }
+  }
+  function renderTeams() {
+    const names = getNames();
+    const k = parseInt($('#rlTeamCount').value, 10) || 2;
+    const teams = Array.from({ length: k }, () => []);
+    shuffle(names.slice()).forEach((nm, i) => teams[i % k].push(nm));
+    $('#rlTeams').innerHTML = teams.map((members, i) => (
+      '<div class="team-card" style="animation-delay:' + (i * 35) + 'ms">' +
+        '<h4>' + (i + 1) + '조 <span>' + members.length + '명</span></h4>' +
+        '<div class="team-members">' + (members.length ? members.map((m) => '<span>' + esc(m) + '</span>').join('') : '<span class="empty">빈 조</span>') + '</div>' +
+      '</div>'
+    )).join('');
+  }
+  function setRlTab(tab) {
+    rl.tab = tab;
+    $$('#rlTabs button').forEach((b) => b.classList.toggle('is-active', b.dataset.rl === tab));
+    $('#rlLayout').dataset.tab = tab;
+    $('#rlWheelWrap').hidden = tab !== 'wheel';
+    $('#rlTeamsWrap').hidden = tab !== 'teams';
+    $('#rlTeamOpts').classList.toggle('is-show', tab === 'teams');
+    $('#rlHint').textContent = tab === 'wheel' ? '이름을 한 줄에 하나씩 입력하세요' : '균등하게 랜덤 편성합니다';
+    if (tab === 'wheel') drawWheel(); else renderTeams();
+  }
+  $('#rlTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-rl]'); if (!b) return;
+    setRlTab(b.dataset.rl);
+  });
+  $('#rlNames').addEventListener('input', updateNames);
+  $('#rlSpin').addEventListener('click', spinWheel);
+  $('#rlTeamShuffle').addEventListener('click', () => { renderTeams(); playSfx('dingdong'); toast('🔀 팀을 다시 섞었어요'); });
+  $('#rlTeamCount').addEventListener('change', renderTeams);
+
+  /* ================================================================= THEME */
+  const themeBtn = $('#themeBtn');
+  function setTheme(dark) {
+    document.body.dataset.theme = dark ? 'dark' : 'light';
+    themeBtn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    try { localStorage.setItem('coave-play-theme', dark ? 'dark' : 'light'); } catch (e) {}
+    drawWheel();
+  }
+  themeBtn.addEventListener('click', () => setTheme(document.body.dataset.theme !== 'dark'));
+  try { if (localStorage.getItem('coave-play-theme') === 'dark') setTheme(true); } catch (e) {}
+
+  /* ============================================================== KEYBOARD */
+  function isTyping(t) {
+    if (!t) return false;
+    const tag = t.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable;
+  }
+  document.addEventListener('keydown', (e) => {
+    if (isTyping(e.target)) return;
+    if (e.key === 'Escape') {
+      if (!$('#howModal').hidden) { e.preventDefault(); closeHow(); $('#howBtn').focus(); }
+      return;
+    }
+    if (e.code === 'Space' || e.key === ' ') {
+      e.preventDefault();
+      if (e.repeat) return;
+      togglePlay();
+      return;
+    }
+    if (e.key === 'm' || e.key === 'M') { e.preventDefault(); toggleMute(); return; }
+    if (!$('#howModal').hidden) return;
+    if (activeGame === 'balance') {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); balStep(-1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); balStep(1); }
+    } else if (activeGame === 'quiz') {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); quizStep(-1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); quizStep(1); }
+    }
+  });
+
+  /* ================================================================== INIT */
+  renderHome();
+  buildBal();
+  buildQuiz();
+  setRlTab('wheel');
+  applyVolume();
+  updateNames();
+
+  // 테스트·점검용 읽기 전용 핸들
+  window.CoavePlay = {
+    games: GAMES, balance: BAL, quiz: QUIZ, bingo: BINGO, tt: TT,
+    get activeGame() { return activeGame; },
+    get bgmKey() { return bgm.key; },
+    get bgmPlaying() { return bgm.playing; },
+    get theme() { return document.body.dataset.theme; },
+    get timer() { return { total: timer.total, remaining: timer.remaining, running: timer.running }; },
+  };
+})();
+
+</script>
+</body>
+</html>
