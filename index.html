@@ -204,7 +204,11 @@ body[data-theme="dark"] .seg button.is-active{ background: #F5F0E6; color: #1420
   margin: 4px 0 4px; font-size: clamp(26px, 2.5vw, 38px); font-weight: 900; line-height: 1.2; letter-spacing: -0.035em;
 }
 .home-hero h1 em{ font-style: normal; color: var(--forest); }
-.home-hero p{ margin: 0; color: var(--ink-3); font-size: 14.5px; font-weight: 500; max-width: 62ch; }
+.home-hero p{ margin: 0; color: var(--ink-3); font-size: 14.5px; font-weight: 500; max-width: none; }
+/* 데스크톱 폭에서는 홈 부제를 깔끔하게 1줄로 (모바일 좁은 폭에서는 자연 줄바꿈) */
+@media (min-width: 1000px){
+  .home-hero p.hero-sub{ white-space: nowrap; }
+}
 
 .filters{
   display: flex; align-items: center; gap: 10px 26px; flex-wrap: wrap;
@@ -990,7 +994,7 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
         <div>
           <span class="kicker">COAVE Play · Icebreaker</span>
           <h1>강의 첫 3분을 깨우는 <em>COAVE</em> 아이스브레이킹</h1>
-          <p>대상과 시간을 고르고 게임을 시작하세요. 게임에 딱 맞는 AI BGM과 효과음, 카운트다운 타이머가 아래 진행 바에 늘 준비되어 있어요.</p>
+          <p class="hero-sub">대상과 시간을 고르고 바로 시작하세요. 게임별 AI BGM·효과음·타이머가 아래 바에 늘 준비되어 있어요.</p>
         </div>
       </div>
 
@@ -1579,6 +1583,15 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
       const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
     }
     return arr;
+  }
+
+  /* ------------------------------------------------------------ app state */
+  // state.view: 'home' 이거나 현재 게임 id('speed' | 'bomb' | ...)
+  const state = { view: 'home', muted: false };
+  const sfxLog = [];
+  function logSfx(name, arg) {
+    sfxLog.push({ name: name, arg: arg === undefined ? null : arg, t: Math.round(performance.now()) });
+    if (sfxLog.length > 300) sfxLog.splice(0, sfxLog.length - 300);
   }
 
   /* ------------------------------------------------------------ data: BGM */
@@ -2355,7 +2368,13 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
   let actx = null;
   let master = null;
   let noiseBuf = null;
-  let muted = false;
+
+  // 효과음 메타(지속시간·구성) — 검증·문서용
+  const SFX_META = {
+    buzzer: { duration: 0.9, parts: 2, pattern: '삐—! 삐——! (2단 하강 타임아웃 버저)', baseHz: [233.08, 174.61] },
+    drumroll: { duration: 3.15, rollSec: 2.55, crashSec: 0.6, pattern: '점점 빨라지고 커지는 드럼롤 → 심벌 크래시 + 짠!', hits: null },
+    countdown: { duration: 0.16, ticks: [5, 4, 3, 2, 1], hz: { 5: 880, 4: 880, 3: 880, 2: 880, 1: 1174.7 } },
+  };
 
   function getCtx() {
     if (!actx) {
@@ -2364,7 +2383,7 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
       try {
         actx = new AC();
         master = actx.createGain();
-        master.gain.value = muted ? 0 : 1;
+        master.gain.value = state.muted ? 0 : 1;
         master.connect(actx.destination);
       } catch (e) { return null; }
     }
@@ -2416,6 +2435,26 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
     src.start(t); src.stop(t + dur + 0.05);
   }
 
+  /* 두구두구 드럼롤 전용 버스: 연타해도 이전 드럼롤이 겹치지 않게 gain 페이드 + 소스 정지 */
+  let drumBus = null;
+  let drumSources = [];
+  let drumCleanTimer = null;
+  function stopDrumroll() {
+    if (drumCleanTimer) { clearTimeout(drumCleanTimer); drumCleanTimer = null; }
+    if (!drumBus) { drumSources = []; return; }
+    const c = actx;
+    if (c) {
+      try {
+        const now = c.currentTime;
+        drumBus.gain.cancelScheduledValues(now);
+        drumBus.gain.setValueAtTime(drumBus.gain.value || 1, now);
+        drumBus.gain.linearRampToValueAtTime(0.0001, now + 0.05);
+      } catch (e) {}
+      drumSources.forEach((s) => { try { s.stop(c.currentTime + 0.07); } catch (e) {} });
+    }
+    drumBus = null; drumSources = [];
+  }
+
   const SFX = {
     dingdong() {
       tone(659.25, 0, 0.55, { type: 'triangle', gain: 0.22 });
@@ -2428,9 +2467,32 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
       tone(1046.5, 0.36, 0.75, { type: 'triangle', gain: 0.12 });
       tone(1318.5, 0.36, 0.75, { type: 'sine', gain: 0.08 });
     },
+    /* 2단 타임아웃 버저: "삐—! 삐——!" — 톱니+디튠 사각+서브 사각 3겹, 한 음 내려가며 더 길게 (총 0.9초) */
     buzzer() {
-      tone(118, 0, 0.68, { type: 'sawtooth', gain: 0.16 });
-      tone(124.5, 0, 0.68, { type: 'square', gain: 0.07 });
+      const c = getCtx(); if (!c) return;
+      const t0 = c.currentTime + 0.01;
+      const blast = (start, dur, base, peak) => {
+        [
+          [base, 'sawtooth', peak],
+          [base * 1.008, 'square', peak * 0.52],
+          [base * 0.5, 'square', peak * 0.5],
+        ].forEach(([f, type, gain]) => {
+          const o = c.createOscillator();
+          o.type = type;
+          o.frequency.setValueAtTime(f, start);
+          o.frequency.setValueAtTime(f, start + dur - 0.07);
+          o.frequency.exponentialRampToValueAtTime(f * 0.82, start + dur);
+          const g = c.createGain();
+          g.gain.setValueAtTime(0.0001, start);
+          g.gain.linearRampToValueAtTime(gain, start + 0.012);
+          g.gain.setValueAtTime(gain, start + Math.max(0.02, dur - 0.1));
+          g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+          o.connect(g); g.connect(master);
+          o.start(start); o.stop(start + dur + 0.04);
+        });
+      };
+      blast(t0, 0.30, 233.08, 0.2);          // "삐—!"
+      blast(t0 + 0.36, 0.53, 174.61, 0.22);  // "삐——!" (한 음 낮게, 더 길게)
     },
     fanfare() {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.11, 0.28, { type: 'triangle', gain: 0.18 }));
@@ -2439,13 +2501,105 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
       noise(0.5, 1.5, { freq: 900, q: 0.6, gain: 0.06 });
       for (let i = 0; i < 26; i++) noise(0.42 + Math.random() * 1.35, 0.04, { freq: 1200 + Math.random() * 2200, q: 2, gain: 0.05 });
     },
+    /* 두구두구: 2.55초 크레센도 드럼롤 + 0.6초 심벌 크래시/킥/짠! (총 3.15초) */
     drumroll() {
-      for (let i = 0; i < 28; i++) {
-        const t = i * 0.055;
-        noise(t, 0.06, { freq: 1300 + i * 25, q: 1.6, gain: 0.035 + i * 0.0035 });
+      const c = getCtx(); if (!c) return;
+      stopDrumroll(); // 연타해도 이전 드럼롤이 겹치지 않게 정리
+      const t0 = c.currentTime + 0.02;
+      const bus = c.createGain();
+      bus.gain.value = 1;
+      // 클리핑 방지 컴프레서
+      const comp = c.createDynamicsCompressor();
+      try {
+        comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 6;
+        comp.attack.value = 0.003; comp.release.value = 0.18;
+      } catch (e) {}
+      bus.connect(comp); comp.connect(master);
+      drumBus = bus;
+      const srcs = drumSources;
+
+      const hitNoise = (start, dur, type, freq, q, peak, atk) => {
+        const src = c.createBufferSource();
+        src.buffer = getNoise(c); src.loop = true; src.playbackRate.value = 0.92 + Math.random() * 0.16;
+        const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.linearRampToValueAtTime(peak, start + (atk || 0.003));
+        g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        src.connect(f); f.connect(g); g.connect(bus);
+        src.start(start, Math.random() * 1.4); src.stop(start + dur + 0.04);
+        srcs.push(src);
+      };
+      const hitTone = (start, f0, f1, dur, peak, type) => {
+        const o = c.createOscillator(); o.type = type || 'sine';
+        o.frequency.setValueAtTime(f0, start);
+        o.frequency.exponentialRampToValueAtTime(f1, start + dur);
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.linearRampToValueAtTime(peak, start + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        o.connect(g); g.connect(bus);
+        o.start(start); o.stop(start + dur + 0.03);
+        srcs.push(o);
+      };
+
+      // 1) 크레센도 드럼롤: 간격 95ms → 28ms, 음량 점점 크게
+      const rollEnd = 2.55;
+      let t = t0, i = 0, hits = 0;
+      while (t < t0 + rollEnd) {
+        const prog = Math.min(1, (t - t0) / rollEnd);
+        const gap = 0.095 - 0.067 * prog;
+        const accent = i % 4 === 0 ? 1.16 : (i % 2 === 0 ? 0.92 : 0.76);
+        const vel = Math.min(0.58, (0.10 + 0.44 * Math.pow(prog, 1.35)) * accent);
+        hitNoise(t, 0.05 + prog * 0.02, 'bandpass', 1500 + 700 * prog, 0.9, vel, 0.003);   // 스네어 몸통
+        hitNoise(t, 0.028, 'highpass', 5200, 0.7, vel * 0.38, 0.002);                       // 스냅
+        if (i % 4 === 0) hitTone(t, 116, 60, 0.16, 0.24 + 0.24 * prog);                      // 낮은 탐/킥
+        else if (i % 4 === 2) hitTone(t, 96, 56, 0.1, 0.10 + 0.15 * prog);                   // 보조 탐
+        t += gap; i++; hits++;
       }
-      noise(1.56, 0.5, { freq: 5000, type: 'highpass', gain: 0.11 });
-      tone(95, 1.56, 0.5, { type: 'sine', gain: 0.24, freqEnd: 45 });
+      // 롤을 받쳐 주는 노이즈 스웰 (점점 커짐)
+      {
+        const src = c.createBufferSource(); src.buffer = getNoise(c); src.loop = true;
+        const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.6;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.02, t0);
+        g.gain.linearRampToValueAtTime(0.15, t0 + rollEnd);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + rollEnd + 0.09);
+        src.connect(f); f.connect(g); g.connect(bus);
+        src.start(t0); src.stop(t0 + rollEnd + 0.13); srcs.push(src);
+      }
+
+      // 2) 마무리 "짠!": 심벌 크래시 + 킥 + 밝은 3화음 + 림샷
+      const tc = t0 + rollEnd;
+      {
+        const src = c.createBufferSource(); src.buffer = getNoise(c); src.loop = true;
+        const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4200;
+        const pk = c.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 7800; pk.gain.value = 6; pk.Q.value = 1.2;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, tc);
+        g.gain.linearRampToValueAtTime(0.4, tc + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.12, tc + 0.16);
+        g.gain.exponentialRampToValueAtTime(0.0001, tc + 0.6);
+        src.connect(hp); hp.connect(pk); pk.connect(g); g.connect(bus);
+        src.start(tc); src.stop(tc + 0.65); srcs.push(src);
+      }
+      hitTone(tc, 160, 46, 0.32, 0.6);                                                      // 묵직한 킥
+      [1046.5, 1318.5, 1568.0].forEach((f) => hitTone(tc, f, f * 0.995, 0.52, 0.14, 'triangle')); // 밝은 "짠!"
+      hitNoise(tc, 0.05, 'bandpass', 3000, 2.2, 0.4, 0.001);                                // 림샷
+
+      SFX_META.drumroll.hits = hits;
+      drumCleanTimer = setTimeout(() => {
+        if (drumBus === bus) { drumBus = null; drumSources = []; }
+        drumCleanTimer = null;
+      }, Math.round((tc - t0 + 0.75) * 1000));
+    },
+    /* 카운트다운 비프: 5~2초=880Hz 짧게, 1초=1174.7Hz 더 높고 길게 */
+    countdown(sec) {
+      const last = sec === 1;
+      const f = last ? 1174.7 : 880;
+      tone(f, 0, last ? 0.16 : 0.11, { type: 'triangle', gain: last ? 0.26 : 0.2 });
+      tone(f * 2, 0, last ? 0.13 : 0.085, { type: 'sine', gain: last ? 0.12 : 0.07 });
+      if (last) tone(f * 0.5, 0, 0.16, { type: 'sine', gain: 0.14 });
     },
     alarm() {
       for (let r = 0; r < 2; r++) {
@@ -2454,8 +2608,9 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
       tone(1174.7, 1.44, 0.55, { type: 'triangle', gain: 0.16 });
     },
   };
-  function playSfx(name) {
-    try { if (SFX[name]) SFX[name](); } catch (e) { /* audio unavailable */ }
+  function playSfx(name, arg) {
+    try { if (SFX[name]) SFX[name](arg); } catch (e) { logSfx(name + ':error', String((e && e.message) || e)); return; }
+    logSfx(name, arg);
     const btn = $('.sfx-btn[data-sfx="' + name + '"]');
     if (btn) { btn.classList.add('is-hit'); setTimeout(() => btn.classList.remove('is-hit'), 220); }
   }
@@ -2463,7 +2618,7 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
   /* ================================================================== BGM */
   const bgm = {
     key: 'welcome', playing: false, loop: true, vol: 70, locked: false,
-    els: {}, durs: {},
+    els: {}, durs: {}, pendingReset: {}, pendingPlay: false,
   };
   Object.keys(BGM).forEach((k) => {
     const a = document.createElement('audio');
@@ -2530,9 +2685,17 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     btn.classList.toggle('is-open', open);
   }
+  function resetAudioToStart(a) { try { a.currentTime = 0; } catch (e) {} }
   function playBgm() {
     const a = bgm.els[bgm.key];
     getCtx(); // unlock web audio on gesture too
+    // 곡을 바꿀 때는 반드시 처음(0:00)부터: 메타데이터 로드 전이면 로드 후 리셋 → 이어서 재생
+    if (bgm.pendingReset[bgm.key]) {
+      if (a.readyState < 1) { bgm.pendingPlay = true; return; }
+      resetAudioToStart(a);
+      bgm.pendingReset[bgm.key] = false;
+    }
+    bgm.pendingPlay = false;
     let p;
     try { p = a.play(); } catch (e) { p = null; }
     if (p && p.then) {
@@ -2543,6 +2706,7 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
     }
   }
   function pauseBgm() {
+    bgm.pendingPlay = false;
     bgm.els[bgm.key].pause();
     bgm.playing = false; setPlayUI();
   }
@@ -2551,23 +2715,34 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
     if (!BGM[key]) return;
     const wasPlaying = bgm.playing;
     if (key !== bgm.key) {
-      bgm.els[bgm.key].pause();
+      try { bgm.els[bgm.key].pause(); } catch (e) {}
       bgm.key = key;
+      const a = bgm.els[key];
+      // 새 곡은 항상 0:00에서 시작: 즉시 리셋 + 로드 전이면 pending 플래그로 한 번 더 보장
+      try { a.pause(); } catch (e) {}
+      bgm.pendingReset[key] = true;
+      bgm.pendingPlay = false;
+      if (a.readyState >= 1) {
+        resetAudioToStart(a);
+        bgm.pendingReset[key] = false;
+      }
       updateTrackUI();
       updateBgmTime();
+      $('#bgmBar').style.width = '0%';
     }
+    // 같은 곡이면 끊지 않고 그대로 이어 재생 (play()는 재생 중이면 위치를 유지)
     if (autoplay || wasPlaying) playBgm();
   }
   function applyVolume() {
-    Object.keys(bgm.els).forEach((k) => { bgm.els[k].volume = muted ? 0 : bgm.vol / 100; });
-    if (master) master.gain.value = muted ? 0 : 1;
-    $('#bgmVolTxt').textContent = muted ? '0' : String(bgm.vol);
-    $('#bgmVol').value = muted ? 0 : bgm.vol;
-    $('#bgmMute').textContent = muted ? '🔇' : '🔊';
-    $('#bgmMute').classList.toggle('is-muted', muted);
-    $('#bgmMute').setAttribute('aria-pressed', muted ? 'true' : 'false');
+    Object.keys(bgm.els).forEach((k) => { bgm.els[k].volume = state.muted ? 0 : bgm.vol / 100; });
+    if (master) master.gain.value = state.muted ? 0 : 1;
+    $('#bgmVolTxt').textContent = state.muted ? '0' : String(bgm.vol);
+    $('#bgmVol').value = state.muted ? 0 : bgm.vol;
+    $('#bgmMute').textContent = state.muted ? '🔇' : '🔊';
+    $('#bgmMute').classList.toggle('is-muted', state.muted);
+    $('#bgmMute').setAttribute('aria-pressed', state.muted ? 'true' : 'false');
   }
-  function toggleMute() { muted = !muted; applyVolume(); toast(muted ? '🔇 음소거' : '🔊 소리 켜짐'); }
+  function toggleMute() { state.muted = !state.muted; applyVolume(); toast(state.muted ? '🔇 음소거' : '🔊 소리 켜짐'); }
 
   $('#bgmPlay').addEventListener('click', togglePlay);
   $('#bgmPickerBtn').addEventListener('click', (e) => {
@@ -2600,7 +2775,7 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
   });
   $('#bgmVol').addEventListener('input', (e) => {
     const v = parseInt(e.target.value, 10) || 0;
-    if (v > 0 && muted) muted = false;
+    if (v > 0 && state.muted) state.muted = false;
     bgm.vol = v; applyVolume();
   });
   $('#bgmMute').addEventListener('click', toggleMute);
@@ -2609,6 +2784,13 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
     a.addEventListener('loadedmetadata', () => {
       bgm.durs[k] = a.duration;
       updateDurLabels();
+      // 메타데이터가 늦게 와도 pending reset이면 한 번 더 0:00 보장 후 재생
+      if (bgm.pendingReset[k]) {
+        resetAudioToStart(a);
+        const wantPlay = bgm.pendingPlay && k === bgm.key;
+        bgm.pendingReset[k] = false;
+        if (wantPlay) { playBgm(); return; }
+      }
       if (k === bgm.key) updateBgmTime();
     });
     a.addEventListener('durationchange', () => {
@@ -2628,7 +2810,7 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
   });
 
   /* ================================================================ TIMER */
-  const timer = { total: 180, remaining: 180, running: false, endAt: 0, iv: null };
+  const timer = { total: 180, remaining: 180, running: false, endAt: 0, iv: null, lastTickSec: -1 };
 
   function timerDisplay() {
     const sec = Math.max(0, Math.ceil(timer.remaining - 1e-6));
@@ -2644,9 +2826,21 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
   }
   function timerSet(sec) {
     timerStop();
-    timer.total = sec; timer.remaining = sec;
+    timer.total = sec; timer.remaining = sec; timer.lastTickSec = -1;
     $$('#timerPresets button').forEach((b) => b.classList.toggle('is-active', parseInt(b.dataset.sec, 10) === sec));
     timerDisplay();
+  }
+  function timerTick() {
+    if (!timer.running) return;
+    timer.remaining = (timer.endAt - Date.now()) / 1000;
+    if (timer.remaining <= 0) { timerFinish(); return; }
+    timerDisplay();
+    // 5·4·3·2·1초 진입 시 매 초 1회 카운트다운 비프 (음소거면 재생 안 함)
+    const sec = Math.max(0, Math.ceil(timer.remaining - 1e-6));
+    if (sec !== timer.lastTickSec) {
+      timer.lastTickSec = sec;
+      if (sec >= 1 && sec <= 5 && !state.muted) playSfx('countdown', sec);
+    }
   }
   function timerStart() {
     if (timer.running) { // pause
@@ -2657,18 +2851,16 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
     if (timer.remaining <= 0.001) timer.remaining = timer.total;
     timer.endAt = Date.now() + timer.remaining * 1000;
     timer.running = true;
-    timer.iv = setInterval(() => {
-      timer.remaining = (timer.endAt - Date.now()) / 1000;
-      if (timer.remaining <= 0) { timerFinish(); }
-      else timerDisplay();
-    }, 100);
+    timer.lastTickSec = Math.max(0, Math.ceil(timer.remaining - 1e-6));
+    timer.iv = setInterval(timerTick, 100);
     timerDisplay();
   }
   function timerFinish() {
     timerStop();
     timer.remaining = 0;
+    timer.lastTickSec = 0;
     timerDisplay();
-    playSfx('alarm');
+    playSfx('buzzer');   // 0초: 업그레이드된 마감 버저로 종료 알림
     toast('⏱ 시간 종료!');
     const dockT = $('#dockTimer');
     dockT.classList.remove('is-ringing');
@@ -2734,9 +2926,16 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
   });
 
   /* ============================================================ NAVIGATION */
+  // 화면 전환 공통 훅 — 홈 복귀·다른 게임 선택·직접 호출 모든 경로에서 게임 전용 타이머/결과를 반드시 정리
+  function cleanupGameTimers() {
+    speedCancelOnLeave();
+    bombCancelOnLeave();
+  }
   function openGame(id) {
     const g = GAMES.find((x) => x.id === id); if (!g) return;
+    cleanupGameTimers();   // 백그라운드 타이머/버저/요약 누수 방지 (이전 게임 정리)
     activeGame = id;
+    state.view = id;       // 현재 활성 뷰 ('speed' | 'bomb' | ...)
     $('#view-home').hidden = true;
     $('#view-game').hidden = false;
     $('#gameTitle').textContent = g.title + ' · ' + g.sub;
@@ -2763,7 +2962,9 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
     if (!bgm.locked) selectTrack(g.bgm, true);
   }
   function goHome() {
+    cleanupGameTimers();   // 홈으로 나갈 때도 진행 중인 게임 타이머 정리
     activeGame = null;
+    state.view = 'home';
     closeHow();
     $('#view-game').hidden = true;
     $('#view-home').hidden = false;
@@ -3316,7 +3517,7 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
   $('#oxRevealBtn').addEventListener('click', () => { ox.revealed = !ox.revealed; if (ox.revealed) playSfx('correct'); renderOx(); });
 
   /* ================================================================ SPEED CARD */
-  const speed = { cat: '일상·사물', running: false, total: 60, remaining: 60, endAt: 0, iv: null, word: '', queue: [], success: [], pass: [], best: 0 };
+  const speed = { cat: '일상·사물', running: false, total: 60, remaining: 60, endAt: 0, iv: null, word: '', queue: [], success: [], pass: [], best: 0, lastTickSec: 60 };
   function speedPool() { return SPEED.filter((x) => x.cat === speed.cat).map((x) => x.w); }
   function speedNextWord() {
     if (!speed.queue.length) speed.queue = shuffle(speedPool().slice());
@@ -3345,26 +3546,55 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
     speed.running = false;
     if (speed.iv) { clearInterval(speed.iv); speed.iv = null; }
   }
+  // 화면 이탈 시 스피드 라운드 정리: 타이머 중지 + 진행 상태 초기화 (버저/요약/토스트 누수 방지)
+  function speedCancelOnLeave() {
+    const active = speed.running || !!speed.iv;
+    speedStop();
+    if (!active) return;
+    speed.remaining = speed.total;
+    speed.lastTickSec = -1;
+    speed.success = []; speed.pass = []; speed.queue = []; speed.word = '';
+    const sum = $('#spdSummary');
+    if (sum) { sum.hidden = true; sum.innerHTML = ''; }
+    const stage = $('#speedStage');
+    if (stage) stage.classList.remove('is-done');
+    const sb = $('#spdSuccess'), pb = $('#spdPass');
+    if (sb) sb.disabled = true;
+    if (pb) pb.disabled = true;
+    speedRenderClock(); speedRenderHud();
+  }
+  function speedTick() {
+    // 화면을 떠났거나 멈춘 상태면 백그라운드에서 절대 진행/종료되지 않도록 이중 가드
+    if (!speed.running || state.view !== 'speed') { speedStop(); return; }
+    speed.remaining = (speed.endAt - Date.now()) / 1000;
+    if (speed.remaining <= 0) { speed.remaining = 0; speedEndRound(); return; }
+    speedRenderClock();
+    // 5·4·3·2·1초 진입 시 매 초 1회 카운트다운 비프 (음소거면 재생 안 함)
+    const sec = Math.max(0, Math.ceil(speed.remaining - 1e-6));
+    if (sec !== speed.lastTickSec) {
+      speed.lastTickSec = sec;
+      if (sec >= 1 && sec <= 5 && !state.muted) playSfx('countdown', sec);
+    }
+  }
   function speedStartRound(sec) {
+    if (state.view !== 'speed') return;   // 다른 화면에서 라운드가 시작되지 않게
     speedStop();
     speed.total = sec; speed.remaining = sec; speed.success = []; speed.pass = []; speed.queue = [];
     speed.running = true; speed.endAt = Date.now() + sec * 1000;
+    speed.lastTickSec = sec;
     $('#spdSummary').hidden = true;
     $('#spdSummary').innerHTML = '';
     $('#speedStage').classList.remove('is-done');
     $('#spdSuccess').disabled = false; $('#spdPass').disabled = false;
     speed.word = ''; speedNextWord(); speedRenderWord(); speedRenderHud();
-    speed.iv = setInterval(() => {
-      speed.remaining = (speed.endAt - Date.now()) / 1000;
-      if (speed.remaining <= 0) { speed.remaining = 0; speedEndRound(); }
-      else speedRenderClock();
-    }, 100);
+    speed.iv = setInterval(speedTick, 100);
     speedRenderClock();
     playSfx('dingdong');
     toast('⏱ ' + sec + '초 라운드 시작!');
   }
   function speedEndRound() {
     speedStop();
+    if (state.view !== 'speed') return;   // 떠난 화면에는 버저/요약/토스트 금지
     speed.remaining = 0;
     speedRenderClock();
     $('#spdSuccess').disabled = true; $('#spdPass').disabled = true;
@@ -3390,7 +3620,7 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
   function speedSetCat(cat) {
     speedStop();
     speed.cat = cat; speed.queue = []; speed.word = ''; speed.success = []; speed.pass = [];
-    speed.remaining = speed.total;
+    speed.remaining = speed.total; speed.lastTickSec = -1;
     $('#spdSummary').hidden = true; $('#spdSummary').innerHTML = '';
     $('#speedStage').classList.remove('is-done');
     $('#spdSuccess').disabled = true; $('#spdPass').disabled = true;
@@ -3458,12 +3688,15 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
     bombRenderTopic(); bombRenderTimer(); bombRenderBtns();
   }
   function bombTick() {
+    // 화면을 떠났거나 멈춘 상태면 백그라운드에서 절대 폭발/버저/흔들림이 나지 않게 이중 가드
+    if (!bomb.running || state.view !== 'bomb') { bombStopTick(); bomb.running = false; return; }
     bomb.remaining = (bomb.endAt - Date.now()) / 1000;
     if (bomb.remaining <= 0) { bombExplode(); return; }
     bombRenderTimer();
   }
   function bombExplode() {
     bombStopTick();
+    if (state.view !== 'bomb') { bomb.running = false; bomb.paused = false; return; }
     bomb.remaining = 0; bomb.running = false; bomb.paused = false; bomb.exploded = true;
     const stage = $('#bombStage');
     stage.classList.remove('is-armed', 'is-paused');
@@ -3512,6 +3745,20 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
     const stage = $('#bombStage');
     stage.classList.remove('is-armed', 'is-exploded', 'is-paused');
     $('#bmbResult').hidden = true;
+    bombRenderTimer(); bombRenderBtns();
+  }
+  // 화면 이탈 시 폭탄 타이머 정리: 중지 + 폭발/일시정지 상태 초기화 (버저/흔들림 누수 방지)
+  function bombCancelOnLeave() {
+    const active = bomb.running || bomb.paused || bomb.exploded || !!bomb.iv;
+    bombStopTick();
+    if (!active) return;
+    bomb.running = false; bomb.paused = false; bomb.exploded = false;
+    bomb.remaining = 0;
+    bomb.total = bomb.mode === 'random' ? 0 : parseInt(bomb.mode, 10);
+    const stage = $('#bombStage');
+    if (stage) stage.classList.remove('is-armed', 'is-exploded', 'is-paused');
+    const res = $('#bmbResult');
+    if (res) res.hidden = true;
     bombRenderTimer(); bombRenderBtns();
   }
   $('#bmbNext').addEventListener('click', () => {
@@ -3711,6 +3958,16 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
     get speedState() { return { cat: speed.cat, running: speed.running, remaining: speed.remaining, total: speed.total, word: speed.word, success: speed.success.slice(), pass: speed.pass.slice(), best: speed.best }; },
     get bombState() { return { group: bomb.group, mode: bomb.mode, topic: bomb.topic, running: bomb.running, paused: bomb.paused, exploded: bomb.exploded, total: bomb.total, remaining: bomb.remaining }; },
     get introState() { return { group: intro.group, cards: intro.cards.slice(), drawn: intro.drawn }; },
+    // v3.1: 뷰/음소거/효과음 메타·로그·타이머 점검용 헬퍼
+    get view() { return state.view; },
+    get muted() { return state.muted; },
+    get speedTimerActive() { return !!speed.iv; },
+    get bombTimerActive() { return !!bomb.iv; },
+    sfxMeta: SFX_META,
+    get sfxLog() { return sfxLog.slice(); },
+    clearSfxLog() { sfxLog.length = 0; },
+    setTimer(sec) { timerSet(sec); },
+    startTimer() { timerStart(); },
     toggleFullscreen: toggleFullscreen,
   };
 })();
