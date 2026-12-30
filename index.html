@@ -2370,10 +2370,13 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
   let noiseBuf = null;
 
   // 효과음 메타(지속시간·구성) — 검증·문서용
+  // v3.2: 볼륨 균형 통일 — 기준 효과음(dingdong 0.22 / correct 0.20 / fanfare 0.18) 대비
+  //       buzzer·drumroll·countdown·timeSignal의 개별 peak를 보수적으로 낮춰 편안한 피크 레벨로 맞춤.
+  //       (master GainNode는 1.0 유지, 음소거 시 0)
   const SFX_META = {
-    buzzer: { duration: 0.9, parts: 2, pattern: '삐—! 삐——! (2단 하강 타임아웃 버저)', baseHz: [233.08, 174.61] },
-    drumroll: { duration: 3.15, rollSec: 2.55, crashSec: 0.6, pattern: '점점 빨라지고 커지는 드럼롤 → 심벌 크래시 + 짠!', hits: null },
-    countdown: { duration: 0.16, ticks: [5, 4, 3, 2, 1], hz: { 5: 880, 4: 880, 3: 880, 2: 880, 1: 1174.7 } },
+    buzzer: { duration: 0.52, parts: 2, pattern: '맑은 2음 차임 E5 → C5 (triangle + octave sine 배음)', notesHz: [659.25, 523.25], waveforms: ['triangle', 'sine'], peakGain: 0.125, hasSaw: false, hasSquare: false },
+    drumroll: { duration: 2.55, rollSec: 2.4, finishSec: 0.15, pattern: '작은 북(스네어) 롤 → 가벼운 작은 북 톡 마무리 (킥·저음·3화음 없음)', hits: null, waveforms: ['noise-bandpass', 'noise-highpass', 'triangle'], bandHz: [1750, 3900], peakGain: 0.17, hasKick: false, hasLowThump: false },
+    countdown: { duration: 0.11, ticks: [5, 4, 3, 2, 1], hz: { 5: 440, 4: 440, 3: 440, 2: 440, 1: 440 }, waveform: 'sine', peakGain: 0.11, endName: 'timeSignal', endHz: 880, endDuration: 0.8, endPeakGain: 0.125 },
   };
 
   function getCtx() {
@@ -2398,6 +2401,24 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     }
     return noiseBuf;
+  }
+  /* v3.2: 부드러운 어택 → 일정 유지 → 자연 감쇠 릴리스의 맑은 비프/차임 (master 버스 경유, 음소거 시 master=0) */
+  function beep(freq, t0, dur, peak, opts) {
+    const c = getCtx(); if (!c) return;
+    opts = opts || {};
+    const t = c.currentTime + t0;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = opts.type || 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    const atk = Math.min(opts.attack == null ? 0.012 : opts.attack, dur * 0.4);
+    const rel = Math.min(opts.release == null ? Math.min(0.05, dur * 0.3) : opts.release, dur - atk - 0.005);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + atk);
+    g.gain.setValueAtTime(peak, t + Math.max(atk + 0.002, dur - rel));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + dur + 0.05);
   }
   function tone(freq, t0, dur, opts) {
     const c = getCtx(); if (!c) return;
@@ -2467,32 +2488,13 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
       tone(1046.5, 0.36, 0.75, { type: 'triangle', gain: 0.12 });
       tone(1318.5, 0.36, 0.75, { type: 'sine', gain: 0.08 });
     },
-    /* 2단 타임아웃 버저: "삐—! 삐——!" — 톱니+디튠 사각+서브 사각 3겹, 한 음 내려가며 더 길게 (총 0.9초) */
+    /* v3.2 마감 버저: 맑고 간결한 2음 차임 "딩-동" — E5(659.25) → C5(523.25), triangle + 옥타브 sine 배음, 총 0.52초
+       거친 sawtooth/square 제거, peak는 dingdong/correct와 같은 수준(0.11 + 0.025)으로 낮춤 */
     buzzer() {
-      const c = getCtx(); if (!c) return;
-      const t0 = c.currentTime + 0.01;
-      const blast = (start, dur, base, peak) => {
-        [
-          [base, 'sawtooth', peak],
-          [base * 1.008, 'square', peak * 0.52],
-          [base * 0.5, 'square', peak * 0.5],
-        ].forEach(([f, type, gain]) => {
-          const o = c.createOscillator();
-          o.type = type;
-          o.frequency.setValueAtTime(f, start);
-          o.frequency.setValueAtTime(f, start + dur - 0.07);
-          o.frequency.exponentialRampToValueAtTime(f * 0.82, start + dur);
-          const g = c.createGain();
-          g.gain.setValueAtTime(0.0001, start);
-          g.gain.linearRampToValueAtTime(gain, start + 0.012);
-          g.gain.setValueAtTime(gain, start + Math.max(0.02, dur - 0.1));
-          g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-          o.connect(g); g.connect(master);
-          o.start(start); o.stop(start + dur + 0.04);
-        });
-      };
-      blast(t0, 0.30, 233.08, 0.2);          // "삐—!"
-      blast(t0 + 0.36, 0.53, 174.61, 0.22);  // "삐——!" (한 음 낮게, 더 길게)
+      beep(659.25, 0, 0.20, 0.11, { type: 'triangle', attack: 0.012, release: 0.06 });
+      beep(1318.5, 0, 0.14, 0.025, { type: 'sine', attack: 0.012, release: 0.06 });
+      beep(523.25, 0.19, 0.33, 0.11, { type: 'triangle', attack: 0.012, release: 0.14 });
+      beep(1046.5, 0.19, 0.24, 0.025, { type: 'sine', attack: 0.012, release: 0.12 });
     },
     fanfare() {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.11, 0.28, { type: 'triangle', gain: 0.18 }));
@@ -2501,18 +2503,20 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
       noise(0.5, 1.5, { freq: 900, q: 0.6, gain: 0.06 });
       for (let i = 0; i < 26; i++) noise(0.42 + Math.random() * 1.35, 0.04, { freq: 1200 + Math.random() * 2200, q: 2, gain: 0.05 });
     },
-    /* 두구두구: 2.55초 크레센도 드럼롤 + 0.6초 심벌 크래시/킥/짠! (총 3.15초) */
+    /* v3.2 두구두구: 작은 북(스네어) 롤 2.4초 → 가벼운 작은 북 톡 마무리 (총 ~2.55초)
+       낮은 킥/탐/둔탁한 저음과 3화음 "짠!" 제거, 1.7~3.9kHz 밴드패스·하이패스 노이즈 위주의 가볍고 경쾌한 작은 북 질감.
+       볼륨은 vel 최대 0.11 + 컴프레서로 눌러 다른 효과음 수준에 맞춤 */
     drumroll() {
       const c = getCtx(); if (!c) return;
       stopDrumroll(); // 연타해도 이전 드럼롤이 겹치지 않게 정리
       const t0 = c.currentTime + 0.02;
       const bus = c.createGain();
-      bus.gain.value = 1;
-      // 클리핑 방지 컴프레서
+      bus.gain.value = 0.9;
+      // 클리핑 방지·레벨 평탄화 컴프레서
       const comp = c.createDynamicsCompressor();
       try {
-        comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 6;
-        comp.attack.value = 0.003; comp.release.value = 0.18;
+        comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 4;
+        comp.attack.value = 0.003; comp.release.value = 0.14;
       } catch (e) {}
       bus.connect(comp); comp.connect(master);
       drumBus = bus;
@@ -2543,63 +2547,52 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
         srcs.push(o);
       };
 
-      // 1) 크레센도 드럼롤: 간격 95ms → 28ms, 음량 점점 크게
-      const rollEnd = 2.55;
+      // 1) 작은 북(스네어) 롤: 간격 62ms → 36ms, 가볍게 톡톡 이어지다 살짝만 고조
+      const rollEnd = 2.4;
       let t = t0, i = 0, hits = 0;
       while (t < t0 + rollEnd) {
         const prog = Math.min(1, (t - t0) / rollEnd);
-        const gap = 0.095 - 0.067 * prog;
-        const accent = i % 4 === 0 ? 1.16 : (i % 2 === 0 ? 0.92 : 0.76);
-        const vel = Math.min(0.58, (0.10 + 0.44 * Math.pow(prog, 1.35)) * accent);
-        hitNoise(t, 0.05 + prog * 0.02, 'bandpass', 1500 + 700 * prog, 0.9, vel, 0.003);   // 스네어 몸통
-        hitNoise(t, 0.028, 'highpass', 5200, 0.7, vel * 0.38, 0.002);                       // 스냅
-        if (i % 4 === 0) hitTone(t, 116, 60, 0.16, 0.24 + 0.24 * prog);                      // 낮은 탐/킥
-        else if (i % 4 === 2) hitTone(t, 96, 56, 0.1, 0.10 + 0.15 * prog);                   // 보조 탐
+        const gap = 0.062 - 0.026 * prog;
+        const accent = i % 4 === 0 ? 1.12 : (i % 2 === 0 ? 0.92 : 0.78);
+        const vel = Math.min(0.11, (0.055 + 0.045 * Math.pow(prog, 1.2)) * accent);
+        hitNoise(t, 0.048 + prog * 0.012, 'bandpass', 1750 + 500 * prog, 1.0, vel, 0.002);       // 작은 북 몸통
+        hitNoise(t, 0.022, 'highpass', 4200, 0.7, vel * 0.33, 0.0015);                              // 가벼운 스냅
+        if (i % 4 === 0) hitTone(t, 1560 + 160 * prog, 1420 + 160 * prog, 0.022, vel * 0.26, 'triangle'); // 아주 가벼운 높은 림 톡
         t += gap; i++; hits++;
       }
-      // 롤을 받쳐 주는 노이즈 스웰 (점점 커짐)
+      // 롤을 받쳐 주는 아주 옅은 노이즈 스웰 (거의 들리지 않을 만큼만)
       {
         const src = c.createBufferSource(); src.buffer = getNoise(c); src.loop = true;
-        const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.6;
+        const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.7;
         const g = c.createGain();
-        g.gain.setValueAtTime(0.02, t0);
-        g.gain.linearRampToValueAtTime(0.15, t0 + rollEnd);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + rollEnd + 0.09);
+        g.gain.setValueAtTime(0.004, t0);
+        g.gain.linearRampToValueAtTime(0.03, t0 + rollEnd);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + rollEnd + 0.07);
         src.connect(f); f.connect(g); g.connect(bus);
-        src.start(t0); src.stop(t0 + rollEnd + 0.13); srcs.push(src);
+        src.start(t0); src.stop(t0 + rollEnd + 0.1); srcs.push(src);
       }
 
-      // 2) 마무리 "짠!": 심벌 크래시 + 킥 + 밝은 3화음 + 림샷
+      // 2) 마무리: 가볍고 산뜻한 작은 북 톡 + 아주 얇은 심벌 티크 한 번 (킥·저음·3화음 없음)
       const tc = t0 + rollEnd;
-      {
-        const src = c.createBufferSource(); src.buffer = getNoise(c); src.loop = true;
-        const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4200;
-        const pk = c.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 7800; pk.gain.value = 6; pk.Q.value = 1.2;
-        const g = c.createGain();
-        g.gain.setValueAtTime(0.0001, tc);
-        g.gain.linearRampToValueAtTime(0.4, tc + 0.006);
-        g.gain.exponentialRampToValueAtTime(0.12, tc + 0.16);
-        g.gain.exponentialRampToValueAtTime(0.0001, tc + 0.6);
-        src.connect(hp); hp.connect(pk); pk.connect(g); g.connect(bus);
-        src.start(tc); src.stop(tc + 0.65); srcs.push(src);
-      }
-      hitTone(tc, 160, 46, 0.32, 0.6);                                                      // 묵직한 킥
-      [1046.5, 1318.5, 1568.0].forEach((f) => hitTone(tc, f, f * 0.995, 0.52, 0.14, 'triangle')); // 밝은 "짠!"
-      hitNoise(tc, 0.05, 'bandpass', 3000, 2.2, 0.4, 0.001);                                // 림샷
+      hitNoise(tc, 0.085, 'bandpass', 2100, 1.1, 0.12, 0.002);        // 작은 북 톡
+      hitNoise(tc, 0.035, 'highpass', 4800, 0.7, 0.035, 0.0015);      // 스냅
+      hitNoise(tc, 0.10, 'highpass', 6800, 0.7, 0.022, 0.004);        // 아주 얇은 심벌 티크
+      hitTone(tc, 1680, 1580, 0.03, 0.035, 'triangle');               // 가벼운 림 톡
 
       SFX_META.drumroll.hits = hits;
       drumCleanTimer = setTimeout(() => {
         if (drumBus === bus) { drumBus = null; drumSources = []; }
         drumCleanTimer = null;
-      }, Math.round((tc - t0 + 0.75) * 1000));
+      }, Math.round((tc - t0 + 0.35) * 1000));
     },
-    /* 카운트다운 비프: 5~2초=880Hz 짧게, 1초=1174.7Hz 더 높고 길게 */
+    /* v3.2 뉴스 시보 스타일 카운트다운: 5·4·3·2·1초 모두 같은 440Hz sine 짧은 '삐' (0.11초, 부드러운 어택/릴리스) */
     countdown(sec) {
-      const last = sec === 1;
-      const f = last ? 1174.7 : 880;
-      tone(f, 0, last ? 0.16 : 0.11, { type: 'triangle', gain: last ? 0.26 : 0.2 });
-      tone(f * 2, 0, last ? 0.13 : 0.085, { type: 'sine', gain: last ? 0.12 : 0.07 });
-      if (last) tone(f * 0.5, 0, 0.16, { type: 'sine', gain: 0.14 });
+      beep(440, 0, 0.11, 0.11, { type: 'sine', attack: 0.008, release: 0.035 });
+    },
+    /* v3.2 0초 종료 시보 끝음: 한 옥타브 높은 880Hz '삐——~' 0.8초, 부드럽게 페이드아웃 */
+    timeSignal() {
+      beep(880, 0, 0.8, 0.12, { type: 'sine', attack: 0.02, release: 0.32 });
+      beep(1760, 0, 0.5, 0.018, { type: 'sine', attack: 0.025, release: 0.25 });
     },
     alarm() {
       for (let r = 0; r < 2; r++) {
@@ -2860,7 +2853,7 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
     timer.remaining = 0;
     timer.lastTickSec = 0;
     timerDisplay();
-    playSfx('buzzer');   // 0초: 업그레이드된 마감 버저로 종료 알림
+    if (!state.muted) playSfx('timeSignal');   // 0초: 뉴스 시보 스타일 종료음 '삐——~' (음소거 시 재생 안 함)
     toast('⏱ 시간 종료!');
     const dockT = $('#dockTimer');
     dockT.classList.remove('is-ringing');
@@ -3609,7 +3602,7 @@ body[data-theme="dark"] .how-tip{ color: #EAC26B; }
       '<div class="sum-row"><span class="sum-label">✅ 성공 단어</span><div class="sum-words">' + ok + '</div></div>' +
       '<div class="sum-row"><span class="sum-label">⏭ 패스 단어</span><div class="sum-words">' + ps + '</div></div>';
     sum.hidden = false;
-    playSfx('buzzer');
+    if (!state.muted) playSfx('timeSignal');   // 0초: 뉴스 시보 스타일 종료음 '삐——~' (음소거 시 재생 안 함)
     toast('⏱ 라운드 종료! 성공 ' + speed.success.length + '개');
   }
   function renderSpeed() {
